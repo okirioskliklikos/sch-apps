@@ -39,7 +39,7 @@
 .cal-events-pane[hidden],.cal-events-resize[hidden]{display:none}
 .cal-events-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .cal-events-head h2{font-size:18px;margin:0}
-.cal-events-date{font-size:14px;margin:10px 0 4px;padding:4px 8px;border-radius:5px;background:var(--cal-weekday-bg)}
+.cal-events-date{text-align:right;font-size:14px;margin:10px 0 4px;padding:4px 8px;border-radius:5px;background:var(--cal-weekday-bg)}
 .cal-event-summary{display:grid;grid-template-columns:20px minmax(0,1fr) 28px;gap:8px;align-items:start;padding:6px 4px;border-bottom:1px solid var(--cal-line);font-size:16px}
 .cal-event-summary:has(.cal-event-expand:not([hidden])){cursor:pointer}
 .cal-event-summary:is(:hover,:focus-within){background:var(--cal-drop-bg)}
@@ -313,7 +313,8 @@ body:has(#calendarEvents:not([hidden])) .zoom{right:var(--events-zoom-offset,18p
   @page{size:A4;margin:16mm 18mm}
   html:where(.subapp-page) body.printing{height:auto;display:block;overflow:visible;background:#fff}
   body.printing>*:not(#printRoot){display:none!important}
-  #printRoot{color:#000;print-color-adjust:exact}
+  #printRoot{print-color-adjust:exact}
+  #printRoot, #printRoot *{color:#000!important}
   #printRoot .cal-events-date{break-after:avoid}
   #printRoot .cal-event-summary{display:block;position:relative;padding-inline-start:32px;break-inside:avoid}
   #printRoot .cal-event-category{position:absolute;inset-inline-start:4px}
