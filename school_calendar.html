@@ -42,6 +42,7 @@
 .cal-events-head h2{font-size:18px;margin:0}
 .cal-events-date{font-size:14px;margin:10px 0 4px;padding:4px 8px;border-radius:5px;background:var(--cal-weekday-bg)}
 .cal-event-summary{display:grid;grid-template-columns:20px minmax(0,1fr) 28px;gap:8px;align-items:start;padding:6px 4px;border-bottom:1px solid var(--cal-line);font-size:16px}
+.cal-event-summary:has(.cal-event-expand:not([hidden])){cursor:pointer}
 .cal-event-summary:is(:hover,:focus-within){background:var(--cal-drop-bg)}
 .cal-event-category{color:var(--ind-ink)}
 .cal-event-category svg{width:18px;height:18px}
@@ -2039,8 +2040,10 @@ const eventPreviewObserver = new ResizeObserver(entries => {
 function eventsText(html) {
   const template = document.createElement('template');
   template.innerHTML = html || '';
-  for (const element of template.content.querySelectorAll('p,div,li,br')) element.after(element.tagName === 'BR' ? '\n' : '\n\n');
-  return template.content.textContent.replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').trim().split(/\n{2,}/);
+  for (const element of template.content.querySelectorAll('p,div,li,br')) element.after('\n');
+  return template.content.textContent.split('\n')
+    .map(paragraph => paragraph.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
 }
 function setEventText(element, text, title) {
   if (!title) { element.textContent = text; return; }
@@ -2062,7 +2065,7 @@ function eventSummary(section, item, date) {
   category.setAttribute('role', 'img'); category.setAttribute('aria-label', section.label);
   const paragraphs = eventsText(item.html);
   const text = paragraphs.join('\n');
-  const title = Array.from(paragraphs[0]).length < 60 ? paragraphs[0] : '';
+  const title = paragraphs[0] && Array.from(paragraphs[0]).length < 60 ? paragraphs[0] : '';
   const characters = Array.from(text);
   const preview = document.createElement('span'); preview.className = 'cal-event-preview';
   const truncated = characters.length > 70;
@@ -2083,6 +2086,9 @@ function eventSummary(section, item, date) {
     expand.setAttribute('aria-expanded', String(expanded));
     expand.title = expanded ? 'Σύμπτυξη κειμένου' : 'Ανάπτυξη κειμένου';
     expand.setAttribute('aria-label', expand.title);
+  });
+  row.addEventListener('click', event => {
+    if (!expand.hidden && !event.target.closest('button') && !window.getSelection()?.toString()) expand.click();
   });
   actions.append(edit, expand);
   row.append(category, body, actions);
