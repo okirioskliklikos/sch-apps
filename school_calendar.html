@@ -74,8 +74,9 @@
 :is(.day,.year-day):hover{box-shadow:inset 0 0 0 2px var(--cal-hover)}
 :is(.day,.year-day):focus{outline:2px solid var(--cal-selected);outline-offset:-2px}
 #calendar,#yearGrid{user-select:none}
-:is(.day,.year-day).selected-day:not(.active-day){background-color:color-mix(in srgb,var(--cal-selected) 14%,var(--school-ui-surface))}
+:is(.day,.year-day).selected-day{background-color:color-mix(in srgb,var(--cal-selected) 14%,var(--school-ui-surface))}
 :is(.day,.year-day).selected-day{box-shadow:inset 0 0 0 2px var(--cal-selected)}
+:is(.day,.year-day).selected-day.active-day{z-index:1;box-shadow:inset 0 0 0 2px var(--cal-selected),0 0 5px color-mix(in srgb,var(--cal-selected) 45%,transparent)}
 
 /* Indicators of the sections of a day (DAY_SECTIONS), each at the fixed place of its section in a grid at the bottom
    of the cell (the first row of the sections is the bottom row): in the month, chips with icon and count; in the
@@ -107,7 +108,7 @@
 .year-selected-date{width:calc(88% * var(--scale));margin:8px auto 0;text-align:right;color:var(--school-ui-muted);font-size:14px;font-weight:600}
 .year-grid{display:grid;width:calc(88% * var(--scale));margin:0 auto;grid-template-columns:minmax(110px,1.1fr) repeat(31,minmax(0,1fr));border-top:1px solid var(--cal-line);border-left:1px solid var(--cal-line);background:var(--school-ui-surface)}
 .year-corner,.year-day-header{height:calc(34px * var(--scale));display:flex;align-items:center;justify-content:center;background:var(--cal-weekday-bg);border-right:1px solid var(--cal-line);border-bottom:1px solid var(--cal-line);font-size:calc(13px * var(--scale));font-weight:700}
-.year-month-label{display:flex;align-items:center;padding-left:8px;font-size:calc(13px * var(--scale));font-weight:700;background:var(--cal-weekday-bg);border-right:1px solid var(--cal-line);border-bottom:1px solid var(--cal-line);white-space:nowrap}
+.year-month-label{display:flex;border:0;border-radius:0;padding:0;cursor:pointer;align-items:center;padding-left:8px;font-size:calc(13px * var(--scale));font-weight:700;background:var(--cal-weekday-bg);border-right:1px solid var(--cal-line);border-bottom:1px solid var(--cal-line);white-space:nowrap}
 .year-day{position:relative;overflow:hidden;width:100%;height:100%;border-right:1px solid var(--cal-line);border-bottom:1px solid var(--cal-line);cursor:default}
 .year-day.invalid{background:var(--cal-invalid)}
 .year-day.invalid:hover{box-shadow:none}
@@ -842,8 +843,33 @@ function selectCell(container, date, event = {}) {
     selectionAnchor = inYear(date) ? date : null;
   }
   selectedDate = date;
-  container.querySelectorAll('[data-key]').forEach(decorateSelection);
-  if (container.id === 'yearGrid') updateYearSelectedDate();
+  refreshSelection(container);
+}
+
+function monthIsSelected(keys) {
+  return keys.every(key => selectedKeys ? selectedKeys.has(key) : key === dateKey(selectedDate));
+}
+function refreshSelection(grid) {
+  grid.querySelectorAll('[data-key]').forEach(decorateSelection);
+  if (grid.id !== 'yearGrid') return;
+  for (const label of grid.querySelectorAll('.year-month-label')) {
+    label.setAttribute('aria-pressed', String(monthIsSelected(label.dataset.days.split(' '))));
+  }
+  updateYearSelectedDate();
+}
+function toggleMonth(grid, keys) {
+  const remove = monthIsSelected(keys);
+  selectedKeys ||= new Set(inYear(selectedDate) ? [dateKey(selectedDate)] : []);
+  for (const key of keys) {
+    if (remove) selectedKeys.delete(key);
+    else selectedKeys.add(key);
+  }
+  if (!remove || !selectedKeys.has(dateKey(selectedDate))) {
+    const activeKey = remove ? [...selectedKeys].sort()[0] : keys[0];
+    if (activeKey) selectedDate = fromKey(activeKey);
+  }
+  selectionAnchor = selectedKeys.size ? selectedDate : null;
+  refreshSelection(grid);
 }
 
 function enableRangeDrag(grid) {
@@ -932,7 +958,13 @@ function renderYear() {
   for (let day = 1; day <= 31; day++) { const head = document.createElement('div'); head.className = 'year-day-header'; head.textContent = day; grid.append(head); }
   for (const month of SCHOOL_MONTHS) {
     const year = month >= 8 ? startYear : startYear + 1, count = new Date(year, month + 1, 0).getDate();
-    const label = document.createElement('div'); label.className = 'year-month-label'; label.textContent = MONTHS[month]; grid.append(label);
+    const keys = Array.from({length: count}, (_, index) => dateKey(new Date(year, month, index + 1, 12)));
+    const label = document.createElement('button');
+    label.type = 'button'; label.className = 'year-month-label'; label.textContent = MONTHS[month];
+    label.dataset.days = keys.join(' ');
+    label.setAttribute('aria-pressed', String(monthIsSelected(keys)));
+    label.addEventListener('click', () => toggleMonth(grid, keys));
+    grid.append(label);
     for (let day = 1; day <= 31; day++) {
       const cell = document.createElement('div');
       if (day > count) { cell.className = 'year-day invalid'; cell.setAttribute('aria-disabled', 'true'); grid.append(cell); continue; }
