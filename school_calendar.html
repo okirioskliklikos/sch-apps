@@ -2040,7 +2040,12 @@ const eventPreviewObserver = new ResizeObserver(entries => {
 function eventsText(html) {
   const template = document.createElement('template');
   template.innerHTML = html || '';
-  for (const element of template.content.querySelectorAll('p,div,li,br')) element.after('\n');
+  // An inline first line in contenteditable can be followed directly by a block after Enter.
+  for (const element of template.content.querySelectorAll('p,div,li')) {
+    element.before('\n');
+    element.after('\n');
+  }
+  for (const br of template.content.querySelectorAll('br')) br.after('\n');
   return template.content.textContent.split('\n')
     .map(paragraph => paragraph.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
