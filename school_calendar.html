@@ -47,7 +47,12 @@
 .cal-event-category{color:var(--ind-ink)}
 .cal-event-category svg{width:18px;height:18px}
 .cal-event-text{overflow-wrap:anywhere;line-height:1.35}
-.cal-event-preview,.cal-event-full{white-space:pre-wrap}
+.cal-event-text p{margin:0}
+.cal-event-title{font-weight:700}
+.cal-event-text ul,.cal-event-text ol{margin:0;padding-inline-start:1.3em}
+.cal-event-text ul{list-style-type:disc}
+.cal-event-text ul ul{list-style-type:circle}
+.cal-event-text ol{list-style-type:decimal}
 .cal-event-preview:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .cal-event-actions{display:grid;gap:2px;grid-template-rows:24px 24px}
 .cal-event-actions button{width:26px;height:24px}
@@ -2046,37 +2051,89 @@ const eventPreviewObserver = new ResizeObserver(entries => {
     }
   }
 });
-function eventsText(html) {
+function eventContent(html) {
   const template = document.createElement('template');
-  template.innerHTML = html || '';
-  const paragraphs = [];
-  let line = '';
-  const finishLine = () => {
-    const paragraph = line.replace(/\s+/g, ' ').trim();
-    if (paragraph || paragraphs.at(-1) !== '') paragraphs.push(paragraph);
-    line = '';
-  };
-  const visit = node => {
-    if (node.nodeType === Node.TEXT_NODE) { line += node.nodeValue; return; }
-    if (node.tagName === 'BR') { finishLine(); return; }
-    const block = ['P', 'DIV', 'LI'].includes(node.tagName);
-    if (block && line.trim()) finishLine();
-    if (block && !node.textContent.trim()) { finishLine(); return; }
-    node.childNodes.forEach(visit);
-    if (block && line.trim()) finishLine();
-  };
-  visit(template.content);
-  if (line.trim()) finishLine();
-  return paragraphs;
+  template.innerHTML = sanitizeHtml(html);
+  const content = document.createDocumentFragment();
+  const makeLine = () => document.createElement('p');
+  const inlineSources = new WeakMap();
+  function appendLines(source, target) {
+    let line = makeLine();
+    const finishLine = () => {
+      if (line.textContent.trim()) target.append(line);
+      else if (!target.lastElementChild?.classList.contains('cal-event-blank')) {
+        line.replaceChildren(document.createElement('br'));
+        line.className = 'cal-event-blank';
+        target.append(line);
+      }
+      line = makeLine();
+    };
+    const visit = (node, ancestors = []) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        let parent = line;
+        for (const original of ancestors) {
+          let wrapper = parent.lastChild;
+          if (inlineSources.get(wrapper) !== original) {
+            wrapper = original.cloneNode(false);
+            inlineSources.set(wrapper, original);
+            parent.append(wrapper);
+          }
+          parent = wrapper;
+        }
+        parent.append(node.nodeValue);
+      } else if (node.tagName === 'BR') finishLine();
+      else if (node.matches?.('ul,ol')) {
+        if (line.textContent.trim()) finishLine();
+        const list = node.cloneNode(false);
+        for (const child of node.children) {
+          if (child.tagName !== 'LI') continue;
+          const item = child.cloneNode(false);
+          appendLines(child, item);
+          if (item.childElementCount) list.append(item);
+        }
+        if (list.childElementCount) target.append(list);
+      } else if (node.matches?.('div,p')) {
+        if (line.textContent.trim()) finishLine();
+        if (!node.textContent.trim() && !node.querySelector('ul,ol')) { finishLine(); return; }
+        for (const child of node.childNodes) visit(child, ancestors);
+        if (line.textContent.trim()) finishLine();
+      } else {
+        const wrappers = node.nodeType === Node.ELEMENT_NODE ? [...ancestors, node] : ancestors;
+        for (const child of node.childNodes) visit(child, wrappers);
+      }
+    };
+    for (const child of source.childNodes) visit(child);
+    if (line.textContent.trim()) finishLine();
+  }
+  appendLines(template.content, content);
+  return content;
 }
-function setEventText(element, text, title) {
-  // A trailing blank paragraph needs a character to occupy the final line.
-  const visible = text.endsWith('\n') ? text + '\u200b' : text;
-  const start = title ? visible.indexOf(title) : -1;
-  if (start < 0) { element.textContent = visible; return; }
-  const heading = document.createElement('strong');
-  heading.textContent = title;
-  element.append(visible.slice(0, start), heading, visible.slice(start + title.length));
+function eventPreview(content, limit) {
+  let remaining = limit;
+  let truncated = false;
+  const preview = content.cloneNode(false);
+  let lastText = null;
+  function copyChildren(source, target) {
+    for (const child of source.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const characters = Array.from(child.nodeValue);
+        if (characters.length > remaining) truncated = true;
+        if (remaining > 0) {
+          lastText = document.createTextNode(characters.slice(0, remaining).join(''));
+          target.append(lastText);
+        }
+        remaining = Math.max(0, remaining - characters.length);
+      } else {
+        const copy = child.cloneNode(false);
+        copyChildren(child, copy);
+        if (copy.hasChildNodes() || (!truncated && child.tagName === 'BR')) target.append(copy);
+      }
+      if (truncated) break;
+    }
+  }
+  copyChildren(content, preview);
+  if (truncated && lastText) lastText.nodeValue = lastText.nodeValue.trimEnd() + '...';
+  return {preview, truncated};
 }
 function eventAction(icon, label) {
   const button = document.createElement('button');
@@ -2090,17 +2147,17 @@ function eventSummary(section, item, date) {
   const category = document.createElement('span'); category.className = 'cal-event-category cal-ind-' + section.tone;
   category.innerHTML = schoolIcon(section.icon); category.title = section.label;
   category.setAttribute('role', 'img'); category.setAttribute('aria-label', section.label);
-  const paragraphs = eventsText(item.html);
-  const text = paragraphs.join('\n');
-  const firstText = paragraphs.find(Boolean) || '';
-  const title = Array.from(firstText).length < 60 ? firstText : '';
-  const characters = Array.from(text);
-  const preview = document.createElement('span'); preview.className = 'cal-event-preview';
-  const truncated = characters.length > 70;
+  const content = eventContent(item.html);
+  const firstParagraph = content.querySelector('p:not(.cal-event-blank)');
+  const title = firstParagraph && Array.from(firstParagraph.textContent.trim().replace(/\s+/g, ' ')).length < 60;
+  if (title) firstParagraph.classList.add('cal-event-title');
+  const summary = eventPreview(content, 70);
+  const {truncated} = summary;
+  const preview = document.createElement('div'); preview.className = 'cal-event-preview';
   preview.dataset.truncated = String(truncated);
-  setEventText(preview, truncated ? characters.slice(0, 70).join('').trimEnd() + '...' : text, title);
-  const full = document.createElement('span'); full.className = 'cal-event-full'; full.hidden = true;
-  setEventText(full, text, title);
+  preview.append(summary.preview);
+  const full = document.createElement('div'); full.className = 'cal-event-full'; full.hidden = true;
+  full.append(content);
   const body = document.createElement('div'); body.className = 'cal-event-text'; body.append(preview, full);
   const actions = document.createElement('div'); actions.className = 'cal-event-actions';
   const edit = eventAction('edit', 'Επεξεργασία καταχώρισης');
