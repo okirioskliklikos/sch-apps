@@ -46,7 +46,7 @@
 .cal-event-category{color:var(--ind-ink)}
 .cal-event-category svg{width:18px;height:18px}
 .cal-event-text{overflow-wrap:anywhere;line-height:1.35}
-.cal-event-full{white-space:pre-wrap}
+.cal-event-preview,.cal-event-full{white-space:pre-wrap}
 .cal-event-preview:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .cal-event-actions{display:grid;gap:2px;grid-template-rows:24px 24px}
 .cal-event-actions button{width:26px;height:24px}
@@ -2039,8 +2039,14 @@ const eventPreviewObserver = new ResizeObserver(entries => {
 function eventsText(html) {
   const template = document.createElement('template');
   template.innerHTML = html || '';
-  for (const element of template.content.querySelectorAll('p,div,li,br')) element.after('\n');
-  return template.content.textContent.replace(/[^\S\n]+/g, ' ').replace(/ *\n+ */g, '\n').trim();
+  for (const element of template.content.querySelectorAll('p,div,li,br')) element.after(element.tagName === 'BR' ? '\n' : '\n\n');
+  return template.content.textContent.replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').trim().split(/\n{2,}/);
+}
+function setEventText(element, text, title) {
+  if (!title) { element.textContent = text; return; }
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  element.append(heading, text.slice(title.length));
 }
 function eventAction(icon, label) {
   const button = document.createElement('button');
@@ -2054,14 +2060,16 @@ function eventSummary(section, item, date) {
   const category = document.createElement('span'); category.className = 'cal-event-category cal-ind-' + section.tone;
   category.innerHTML = schoolIcon(section.icon); category.title = section.label;
   category.setAttribute('role', 'img'); category.setAttribute('aria-label', section.label);
-  const text = eventsText(item.html);
-  const shortText = text.replace(/\s+/g, ' ');
-  const characters = Array.from(shortText);
+  const paragraphs = eventsText(item.html);
+  const text = paragraphs.join('\n');
+  const title = Array.from(paragraphs[0]).length < 60 ? paragraphs[0] : '';
+  const characters = Array.from(text);
   const preview = document.createElement('span'); preview.className = 'cal-event-preview';
   const truncated = characters.length > 70;
   preview.dataset.truncated = String(truncated);
-  preview.textContent = truncated ? characters.slice(0, 70).join('').trimEnd() + '...' : shortText;
-  const full = document.createElement('span'); full.className = 'cal-event-full'; full.hidden = true; full.textContent = text;
+  setEventText(preview, truncated ? characters.slice(0, 70).join('').trimEnd() + '...' : text, title);
+  const full = document.createElement('span'); full.className = 'cal-event-full'; full.hidden = true;
+  setEventText(full, text, title);
   const body = document.createElement('div'); body.className = 'cal-event-text'; body.append(preview, full);
   const actions = document.createElement('div'); actions.className = 'cal-event-actions';
   const edit = eventAction('edit', 'Επεξεργασία καταχώρισης');
