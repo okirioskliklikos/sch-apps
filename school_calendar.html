@@ -41,6 +41,7 @@
 .cal-events-head h2{font-size:18px;margin:0}
 .cal-events-date{text-align:right;font-size:14px;margin:10px 0 4px;padding:4px 8px;border-radius:5px;background:var(--cal-weekday-bg)}
 .cal-event-summary{display:grid;grid-template-columns:20px minmax(0,1fr) 28px;gap:8px;align-items:start;padding:6px 4px;border-bottom:1px solid var(--cal-line);font-size:16px}
+:is(#eventsList,#printRoot)>section:has(+section)>.cal-event-summary:last-child{border-bottom:0}
 .cal-event-summary:has(.cal-event-expand:not([hidden])){cursor:pointer}
 .cal-event-summary:is(:hover,:focus-within){background:var(--cal-drop-bg)}
 .cal-event-category{color:var(--ind-ink)}
