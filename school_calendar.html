@@ -2049,21 +2049,34 @@ const eventPreviewObserver = new ResizeObserver(entries => {
 function eventsText(html) {
   const template = document.createElement('template');
   template.innerHTML = html || '';
-  // An inline first line in contenteditable can be followed directly by a block after Enter.
-  for (const element of template.content.querySelectorAll('p,div,li')) {
-    element.before('\n');
-    element.after('\n');
-  }
-  for (const br of template.content.querySelectorAll('br')) br.after('\n');
-  return template.content.textContent.split('\n')
-    .map(paragraph => paragraph.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
+  const paragraphs = [];
+  let line = '';
+  const finishLine = () => {
+    const paragraph = line.replace(/\s+/g, ' ').trim();
+    if (paragraph || paragraphs.at(-1) !== '') paragraphs.push(paragraph);
+    line = '';
+  };
+  const visit = node => {
+    if (node.nodeType === Node.TEXT_NODE) { line += node.nodeValue; return; }
+    if (node.tagName === 'BR') { finishLine(); return; }
+    const block = ['P', 'DIV', 'LI'].includes(node.tagName);
+    if (block && line.trim()) finishLine();
+    if (block && !node.textContent.trim()) { finishLine(); return; }
+    node.childNodes.forEach(visit);
+    if (block && line.trim()) finishLine();
+  };
+  visit(template.content);
+  if (line.trim()) finishLine();
+  return paragraphs;
 }
 function setEventText(element, text, title) {
-  if (!title) { element.textContent = text; return; }
+  // A trailing blank paragraph needs a character to occupy the final line.
+  const visible = text.endsWith('\n') ? text + '\u200b' : text;
+  const start = title ? visible.indexOf(title) : -1;
+  if (start < 0) { element.textContent = visible; return; }
   const heading = document.createElement('strong');
   heading.textContent = title;
-  element.append(heading, text.slice(title.length));
+  element.append(visible.slice(0, start), heading, visible.slice(start + title.length));
 }
 function eventAction(icon, label) {
   const button = document.createElement('button');
@@ -2079,7 +2092,8 @@ function eventSummary(section, item, date) {
   category.setAttribute('role', 'img'); category.setAttribute('aria-label', section.label);
   const paragraphs = eventsText(item.html);
   const text = paragraphs.join('\n');
-  const title = paragraphs[0] && Array.from(paragraphs[0]).length < 60 ? paragraphs[0] : '';
+  const firstText = paragraphs.find(Boolean) || '';
+  const title = Array.from(firstText).length < 60 ? firstText : '';
   const characters = Array.from(text);
   const preview = document.createElement('span'); preview.className = 'cal-event-preview';
   const truncated = characters.length > 70;
