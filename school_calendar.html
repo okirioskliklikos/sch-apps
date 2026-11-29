@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Σχολικό Ημερολόγιο v1.39</title>
+<title>Σχολικό Ημερολόγιο v1.40</title>
 <link rel="stylesheet" href="_ui.css">
 <link rel="stylesheet" href="_subapp.css">
 <style>
@@ -26,6 +26,7 @@
 }
 
 /* ---- Workspace ---- */
+#eventsToggle[aria-expanded="true"]{background:var(--cal-drop-bg);border-color:var(--cal-selected);color:var(--cal-selected)}
 .cal-app{display:flex;flex-direction:column;flex:1;min-height:0;overflow:auto}
 /* «Φίλτρα» and the view buttons sit 12px under the header, as far as the zoom is from the bottom of the window
    (.zoom bottom:12px). The app moves up into the padding of .page-main (20px, 16px on narrow windows) and keeps
@@ -33,6 +34,35 @@
 .cal-app{margin-block-start:-12px;padding-block-start:4px}
 @media(max-width:650px){.cal-app{margin-block-start:-8px}}
 .cal-app[hidden]{display:none}
+.cal-workspace{display:flex;flex:1;min-height:0;min-width:0;--events-width:340px}
+.cal-workspace .cal-app{min-width:0}
+.cal-events-pane{flex:0 0 min(var(--events-width),50%);box-sizing:border-box;padding:8px 12px 12px;background:var(--school-ui-surface)}
+.cal-events-pane[hidden],.cal-events-resize[hidden]{display:none}
+.cal-events-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.cal-events-head h2{font-size:18px;margin:0}
+.cal-events-date{font-size:14px;margin:10px 0 4px;padding:4px 8px;border-radius:5px;background:var(--cal-weekday-bg)}
+.cal-event-summary{display:grid;grid-template-columns:20px minmax(0,1fr) 28px;gap:8px;align-items:start;padding:6px 4px;border-bottom:1px solid var(--cal-line);font-size:14px}
+.cal-event-summary:is(:hover,:focus-within){background:var(--cal-drop-bg)}
+.cal-event-category{color:var(--ind-ink)}
+.cal-event-category svg{width:18px;height:18px}
+.cal-event-text{overflow-wrap:anywhere;line-height:1.35}
+.cal-event-full{white-space:pre-wrap}
+.cal-event-preview:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.cal-event-actions{display:grid;gap:2px;grid-template-rows:24px 24px}
+.cal-event-actions button{width:26px;height:24px}
+.cal-event-actions button[aria-expanded="true"] svg{transform:rotate(180deg)}
+@media(hover:hover){
+  .cal-event-actions{opacity:0;pointer-events:none}
+  .cal-event-summary:is(:hover,:focus-within) .cal-event-actions{opacity:1;pointer-events:auto}
+}
+.cal-events-resize{flex:0 0 10px;display:grid;place-items:center;cursor:col-resize;touch-action:none}
+.cal-events-resize::after{content:'';width:3px;height:30px;border-radius:3px;background:var(--cal-line)}
+.cal-events-resize:is(:hover,:focus-visible)::after{background:var(--cal-selected)}
+@media(max-width:650px){
+  .cal-workspace{flex-direction:column;--subapp-stacked:1}
+  .cal-events-pane{flex:0 1 auto;max-height:42%}
+  .cal-events-resize{display:none}
+}
 .cal-toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex:none}
 .cal-viewbar{display:flex;gap:6px;flex:none}
 .cal-filterbar{display:flex;align-items:flex-start;gap:6px;min-width:0}
@@ -113,6 +143,8 @@
 
 /* Zoom: the shared .ui-zoom of _ui.css; here only its place. */
 .zoom{position:fixed;right:18px;bottom:12px;z-index:20}
+body:has(#calendarEvents:not([hidden])) .zoom{right:var(--events-zoom-offset,18px)}
+@media(max-width:650px){body:has(#calendarEvents:not([hidden])) .zoom{bottom:calc(var(--events-pane-height,0px) + 18px)}}
 
 @media(max-width:720px){
   .calendar{grid-template-rows:calc(30px * var(--scale));grid-auto-rows:minmax(calc(74px * var(--scale)),auto)}
@@ -317,7 +349,7 @@
 </head>
 <body>
 <header class="page-head">
-  <div class="toolbar-brand"><h1><button class="brand-menu" type="button" title="Άνοιγμα κεντρικού μενού" aria-label="Σχολικό Ημερολόγιο — άνοιγμα κεντρικού μενού"><span class="app-mark" data-app-icon="calendar" aria-hidden="true"></span><span class="brand-text"><span>Σχολικό Ημερολόγιο</span><span class="small version">v1.39</span></span></button></h1></div>
+  <div class="toolbar-brand"><h1><button class="brand-menu" type="button" title="Άνοιγμα κεντρικού μενού" aria-label="Σχολικό Ημερολόγιο — άνοιγμα κεντρικού μενού"><span class="app-mark" data-app-icon="calendar" aria-hidden="true"></span><span class="brand-text"><span>Σχολικό Ημερολόγιο</span><span class="small version">v1.40</span></span></button></h1></div>
   <button id="save" class="save-main" type="button" disabled>Αποθήκευση</button>
   <button id="undo" type="button" disabled>Αναίρεση Όλων</button>
   <button id="tags" type="button" disabled>Ετικέτες…</button>
@@ -326,6 +358,7 @@
 </header>
 <main id="root" class="page-main">
   <p id="connection" class="subapp-connection">Άνοιξε το «Σχολικό Ημερολόγιο» από το Κεντρικό Μενού, αφού ανοίξεις το αρχείο πληροφοριών του σχολείου. Απαιτείται η τελευταία έκδοση του index.html.</p>
+  <div class="cal-workspace" id="calendarWorkspace">
   <div id="calendarApp" class="cal-app" hidden>
     <div class="cal-toolbar">
       <div class="cal-filterbar" role="group" aria-label="Φίλτρα ημερολογίου">
@@ -339,6 +372,7 @@
       <div class="cal-viewbar" role="group" aria-label="Προβολή ημερολογίου">
         <button id="monthViewBtn" class="ui-toggle cal-view-toggle" data-school-icon="calendar-month" type="button" aria-label="Προβολή μήνα" aria-pressed="false" title="Προβολή μήνα"></button>
         <button id="yearViewBtn" class="ui-toggle cal-view-toggle" data-school-icon="calendar-year" type="button" aria-label="Προβολή σχολικού έτους" aria-pressed="true" title="Προβολή σχολικού έτους"></button>
+        <button id="eventsToggle" class="ui-toggle cal-view-toggle" data-school-icon="panel-right" type="button" aria-controls="calendarEvents" aria-expanded="false" title="Γεγονότα" aria-label="Γεγονότα"></button>
       </div>
     </div>
     <div class="monthbar" id="monthBar" hidden>
@@ -352,6 +386,12 @@
       <div class="year-grid" id="yearGrid" role="grid" aria-multiselectable="true"></div>
       <div class="year-selected-date" id="yearSelectedDate" aria-live="polite"></div>
     </section>
+  </div>
+  <div id="eventsResize" class="cal-events-resize" role="separator" tabindex="0" aria-label="Πλάτος μπάρας γεγονότων" aria-orientation="vertical" aria-controls="calendarEvents" hidden></div>
+  <aside id="calendarEvents" class="subapp-side-pane cal-events-pane" aria-labelledby="eventsHeading" hidden>
+    <div class="cal-events-head"><h2 id="eventsHeading">Γεγονότα</h2><button id="eventsClose" class="ui-icon-button" data-school-icon="close" type="button" aria-label="Κλείσιμο γεγονότων" title="Κλείσιμο γεγονότων"></button></div>
+    <div id="eventsList"></div>
+  </aside>
   </div>
 </main>
 <div class="zoom ui-zoom" id="zoomBar" hidden><button id="zoomOut" class="ui-icon-button" type="button" aria-label="Σμίκρυνση" title="Σμίκρυνση" data-school-icon="minus"></button><button id="zoomLabel" class="ui-zoom-level" type="button" title="Επαναφορά ζουμ στο 100%"><span>100%</span></button><button id="zoomIn" class="ui-icon-button" type="button" aria-label="Μεγέθυνση" title="Μεγέθυνση" data-school-icon="plus"></button></div>
@@ -485,16 +525,16 @@ const hasDayContent = entry => hasPersonal(entry.personalNotes) || hasBook(entry
 // is one more entry here and one .cal-ind-<tone> rule.
 // For the filters an event also has its scored students and classes (scores), and a meeting the tags of its subject
 // and its present staff (tags), and its absent staff (absent). Staff who are neither present nor absent do not count.
-const eventFilterItem = event => ({tags: [...event.tags, ...event.scores.map(({type, id}) => ({type, id}))]});
+const eventFilterItem = event => ({...event, tags: [...event.tags, ...event.scores.map(({type, id}) => ({type, id}))]});
 const staffRefs = ids => ids.filter(Boolean).map(id => ({type:'staff', id}));
-const meetingFilterItem = meeting => ({tags: [...meeting.subject.tags, ...staffRefs(meeting.present)], absent: staffRefs(meeting.absent)});
+const meetingFilterItem = meeting => ({html:meeting.subject.html, tags: [...meeting.subject.tags, ...staffRefs(meeting.present)], absent: staffRefs(meeting.absent)});
 const DAY_SECTIONS = [
   {key:'personalNotes', label:'Προσωπικές Σημειώσεις', aria:'προσωπικές σημειώσεις', tone:'personal', icon:'note', slot:[1, 1], number:true,
-    items: key => getEntry(key).personalNotes.filter(note => hasHtml(note.html)), open: date => editDay(date, 'personalNotes')},
+    items: key => getEntry(key).personalNotes.filter(note => hasHtml(note.html)), open: (date, id) => editPersonalNotes(date, id)},
   {key:'schoolLifeBook', label:'Βιβλίο Σχολικής Ζωής', aria:'βιβλίο σχολικής ζωής', tone:'school', icon:'book', slot:[2, 1], number:false,
     items: key => hasBook(getEntry(key).schoolLifeBook) ? [getEntry(key).schoolLifeBook] : [], open: date => editDay(date, 'schoolLifeBook')},
   {key:'behaviorEvents', label:'Ποινές / Επιβραβεύσεις', aria:'ποινές / επιβραβεύσεις', tone:'behavior', icon:'scale', slot:[3, 1], number:true,
-    items: key => getEntry(key).behaviorEvents.map(eventFilterItem), open: date => editBehaviorEvents(date)},
+    items: key => getEntry(key).behaviorEvents.map(eventFilterItem), open: (date, id) => editBehaviorEvents(date, id)},
   {key:'ped', label:'Παιδαγωγική Συνάντηση', aria:'παιδαγωγική συνάντηση', tone:'ped', icon:'meeting', slot:[1, 2], number:false,
     items: key => cal.pedagogicMeetings[key] ? [meetingFilterItem(cal.pedagogicMeetings[key])] : [], open: date => openMeeting('ped', date)},
   {key:'ssd', label:'Συνεδρίαση Συλλόγου Διδασκόντων', aria:'συνεδρίαση Συλλόγου Διδασκόντων', tone:'ssd', icon:'meeting', slot:[2, 2], number:false,
@@ -504,13 +544,17 @@ const DAY_SECTIONS = [
 const DAY_ROWS = Math.max(...DAY_SECTIONS.map(section => section.slot[1]));
 // The sections that have content on a day, with their count.
 // absent: every entry that matches has the selected staff only as absent (its indicator is hollow).
-function daySections(key) {
+function matchingSections(key) {
   return DAY_SECTIONS.filter(section => !filterTypes.size || filterTypes.has(section.key))
     .map(section => {
-      const items = section.items(key).filter(matchesEventTags);
-      return {section, count: items.length, absent: items.length > 0 && items.every(onlyAbsent)};
+      return {section, items: section.items(key).filter(matchesEventTags)};
     })
-    .filter(item => item.count > 0);
+    .filter(({items}) => items.length);
+}
+function daySections(key) {
+  return matchingSections(key).map(({section, items}) =>
+    ({section, count:items.length, absent:items.every(onlyAbsent)}));
+
 }
 const noteId = () => crypto.randomUUID();
 // A cancelled confirmation inside a dialog: the dialog stays open and shows no error.
@@ -848,6 +892,7 @@ function monthIsSelected(keys) {
 }
 function refreshSelection(grid) {
   grid.querySelectorAll('[data-key]').forEach(decorateSelection);
+  renderEventsPane();
   if (grid.id !== 'yearGrid') return;
   for (const label of grid.querySelectorAll('.year-month-label')) {
     label.setAttribute('aria-pressed', String(monthIsSelected(label.dataset.days.split(' '))));
@@ -984,11 +1029,15 @@ function renderYear() {
       grid.append(cell);
     }
   }
+  fitYearGrid();
+}
+function fitYearGrid() {
+  const grid = $('yearGrid');
   const labelWidth = window.innerWidth <= 720 ? 84 : Math.max(110, Math.min(170, grid.clientWidth * .14)), cellSize = Math.max(28, (grid.clientWidth - labelWidth) / 31);
   grid.style.gridTemplateColumns = `${labelWidth}px repeat(31,minmax(28px,1fr))`;
   grid.style.gridTemplateRows = `calc(34px * var(--scale)) repeat(12, ${cellSize}px)`;
 }
-function render() { if (!context) return; renderFilterChips(); if (currentView === 'year') renderYear(); else renderMonth(); }
+function render() { if (!context) return; renderFilterChips(); if (currentView === 'year') renderYear(); else renderMonth(); renderEventsPane(); }
 function setView(view) {
   currentView = view;
   const annual = view === 'year';
@@ -1127,7 +1176,7 @@ function listReorder({list, canDrag, onDrop, onEnd}) {
 
 // ---- Notes editor ----
 // One notes field: its label and its own formatting toolbar (schoolRichText of _ui.js).
-async function editPersonalNotes(date) {
+async function editPersonalNotes(date, initialId) {
   const key = dateKey(date), entry = getEntry(key);
   const original = clone(entry.personalNotes), originalTags = clone(tagRegistry);
   // registry: the registry of tags in this dialog; it reaches the page with «Ενημέρωση» (with the notes).
@@ -1209,7 +1258,12 @@ async function editPersonalNotes(date) {
       {label:'Ενημέρωση', accept:true, run: () => { active?.commit(); return {notes, registry}; }},
       {label:'Ακύρωση'}
     ],
-    ready: ({dialog}) => { reorder.ready(dialog); renderNotes(); }
+    ready: ({dialog}) => {
+      reorder.ready(dialog);
+      const initial = notes.find(entry => entry.id === initialId);
+      if (initial) { editingEnabled = true; noteItem(initial, false).item.edit(); }
+      else renderNotes();
+    }
   });
   reorder.dispose();
   if (!result) return;
@@ -1271,7 +1325,7 @@ const SCORE_GROUPS = [
 const pointsText = points => points === null ? '' : points > 0 ? '+' + points : String(points);
 const pointsTone = points => points === null ? 'is-pending' : points > 0 ? 'is-positive' : points < 0 ? 'is-negative' : 'is-zero';
 
-async function editBehaviorEvents(date) {
+async function editBehaviorEvents(date, initialId) {
   const key = dateKey(date), original = clone(getEntry(key).behaviorEvents || []), originalTags = clone(tagRegistry);
   // registry: the registry of tags in this dialog, as in the Προσωπικές Σημειώσεις.
   // active: the schoolTaggedText of the open event (also a new event, not yet in the list).
@@ -1513,7 +1567,12 @@ async function editBehaviorEvents(date) {
       }},
       {label: 'Ακύρωση'}
     ],
-    ready: ({dialog}) => { reorder.ready(dialog); renderEvents(); }
+    ready: ({dialog}) => {
+      reorder.ready(dialog);
+      const initial = events.find(entry => entry.id === initialId);
+      if (initial) { editingEnabled = true; eventItem(initial, false).item.edit(); }
+      else renderEvents();
+    }
   });
   reorder.dispose();
   if (!result) return;
@@ -1960,6 +2019,151 @@ function preparePrint({start, end, school, personal}) {
 }
 window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); $('printRoot').replaceChildren(); $('printRoot').hidden = true; });
 
+// ---- Events pane ----
+const eventsPane = $('calendarEvents'), eventsList = $('eventsList'), eventsResize = $('eventsResize');
+const eventsWidthKey = 'school-calendar:events-width';
+const eventsMinWidth = 240, eventsMaxWidth = 760;
+let eventsWidth = 340;
+try {
+  const savedWidth = Number(localStorage.getItem(eventsWidthKey));
+  if (savedWidth >= eventsMinWidth && savedWidth <= eventsMaxWidth) eventsWidth = savedWidth;
+} catch {}
+const eventPreviewObserver = new ResizeObserver(entries => {
+  for (const {target} of entries) {
+    if (!target.hidden) {
+      const button = target.closest('.cal-event-summary').querySelector('.cal-event-expand');
+      button.hidden = target.dataset.truncated !== 'true' && target.scrollHeight <= target.clientHeight;
+    }
+  }
+});
+function eventsText(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html || '';
+  for (const element of template.content.querySelectorAll('p,div,li,br')) element.after('\n');
+  return template.content.textContent.replace(/[^\S\n]+/g, ' ').replace(/ *\n+ */g, '\n').trim();
+}
+function eventAction(icon, label) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'ui-icon-button';
+  button.title = label; button.setAttribute('aria-label', label);
+  button.innerHTML = schoolIcon(icon);
+  return button;
+}
+function eventSummary(section, item, date) {
+  const row = document.createElement('article'); row.className = 'cal-event-summary';
+  const category = document.createElement('span'); category.className = 'cal-event-category cal-ind-' + section.tone;
+  category.innerHTML = schoolIcon(section.icon); category.title = section.label;
+  category.setAttribute('role', 'img'); category.setAttribute('aria-label', section.label);
+  const text = eventsText(item.html);
+  const shortText = text.replace(/\s+/g, ' ');
+  const characters = Array.from(shortText);
+  const preview = document.createElement('span'); preview.className = 'cal-event-preview';
+  const truncated = characters.length > 70;
+  preview.dataset.truncated = String(truncated);
+  preview.textContent = truncated ? characters.slice(0, 70).join('').trimEnd() + '...' : shortText;
+  const full = document.createElement('span'); full.className = 'cal-event-full'; full.hidden = true; full.textContent = text;
+  const body = document.createElement('div'); body.className = 'cal-event-text'; body.append(preview, full);
+  const actions = document.createElement('div'); actions.className = 'cal-event-actions';
+  const edit = eventAction('edit', 'Επεξεργασία καταχώρισης');
+  edit.addEventListener('click', () => { if (!busy) section.open(date, item.id); });
+  const expand = eventAction('chevron-down', 'Ανάπτυξη κειμένου');
+  expand.classList.add('cal-event-expand'); expand.hidden = !truncated;
+  expand.setAttribute('aria-expanded', 'false');
+  expand.addEventListener('click', () => {
+    const expanded = full.hidden;
+    full.hidden = !expanded; preview.hidden = expanded;
+    expand.setAttribute('aria-expanded', String(expanded));
+    expand.title = expanded ? 'Σύμπτυξη κειμένου' : 'Ανάπτυξη κειμένου';
+    expand.setAttribute('aria-label', expand.title);
+  });
+  actions.append(edit, expand);
+  row.append(category, body, actions);
+  eventPreviewObserver.observe(preview);
+  return row;
+}
+function renderEventsPane() {
+  if (eventsPane.hidden) return;
+  const keys = selectedKeys ?? new Set([dateKey(selectedDate)]);
+  const fragment = document.createDocumentFragment();
+  eventPreviewObserver.disconnect();
+  for (const key of [...keys].sort()) {
+    const date = fromKey(key);
+    if (!inYear(date)) continue;
+    const sections = matchingSections(key);
+    if (!sections.length) continue;
+    const group = document.createElement('section');
+    const label = document.createElement('h3'); label.className = 'cal-events-date'; label.textContent = longDate(date);
+    group.append(label);
+    for (const {section, items} of sections) {
+      for (const item of items) group.append(eventSummary(section, item, date));
+    }
+    fragment.append(group);
+  }
+  if (!fragment.childElementCount) {
+    const empty = document.createElement('p');
+    empty.textContent = keys.size ? 'Δεν υπάρχουν γεγονότα για την επιλογή.' : 'Επίλεξε ημέρες στο ημερολόγιο.';
+    fragment.append(empty);
+  }
+  eventsList.replaceChildren(fragment);
+}
+function fitEventsLayout() {
+  const bounds = eventsPane.getBoundingClientRect();
+  const stacked = window.matchMedia('(max-width:650px)').matches;
+  $('zoomBar').style.setProperty('--events-zoom-offset', (stacked ? 18 : window.innerWidth - bounds.left + 18) + 'px');
+  $('zoomBar').style.setProperty('--events-pane-height', bounds.height + 'px');
+  if (currentView === 'year') fitYearGrid(); else fitMonthIndicators();
+}
+function setEventsWidth(width, save = false) {
+  eventsWidth = Math.max(eventsMinWidth, Math.min(eventsMaxWidth, Math.round(width)));
+  $('calendarWorkspace').style.setProperty('--events-width', eventsWidth + 'px');
+  eventsResize.setAttribute('aria-valuemin', String(eventsMinWidth));
+  eventsResize.setAttribute('aria-valuemax', String(eventsMaxWidth));
+  eventsResize.setAttribute('aria-valuenow', String(eventsWidth));
+  if (save) {
+    try { localStorage.setItem(eventsWidthKey, String(eventsWidth)); } catch {}
+  }
+  if (!eventsPane.hidden) fitEventsLayout();
+}
+setEventsWidth(eventsWidth);
+function toggleEvents(open) {
+  eventsPane.hidden = eventsResize.hidden = !open;
+  $('eventsToggle').setAttribute('aria-expanded', String(open));
+  if (open) renderEventsPane();
+  else eventPreviewObserver.disconnect();
+  fitEventsLayout();
+}
+$('eventsToggle').addEventListener('click', () => toggleEvents(eventsPane.hidden));
+$('eventsClose').addEventListener('click', () => { toggleEvents(false); $('eventsToggle').focus(); });
+let resize = null;
+eventsResize.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || resize) return;
+  resize = {id:event.pointerId, x:event.clientX, width:eventsPane.getBoundingClientRect().width, changed:false};
+  eventsResize.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+eventsResize.addEventListener('pointermove', event => {
+  if (event.pointerId !== resize?.id) return;
+  if (!resize.changed && event.clientX === resize.x) return;
+  resize.changed = true;
+  const maximum = Math.max(eventsMinWidth, $('calendarWorkspace').clientWidth / 2);
+  setEventsWidth(Math.min(maximum, resize.width + resize.x - event.clientX));
+});
+const finishEventsResize = event => {
+  if (event.pointerId !== resize?.id) return;
+  const {changed} = resize;
+  resize = null;
+  if (changed) setEventsWidth(eventsWidth, true);
+};
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  eventsResize.addEventListener(type, finishEventsResize);
+}
+eventsResize.addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  const width = eventsPane.getBoundingClientRect().width;
+  setEventsWidth(Math.min($('calendarWorkspace').clientWidth / 2, width + (event.key === 'ArrowLeft' ? 16 : -16)), true);
+});
+
 // ---- Controls ----
 $('save').addEventListener('click', save);
 $('undo').addEventListener('click', undoAll);
@@ -1972,7 +2176,8 @@ $('yearViewBtn').addEventListener('click', () => setView('year'));
 $('zoomLabel').addEventListener('click', () => applyZoom(100));
 $('zoomOut').addEventListener('click', () => applyZoom(zoom - zoomLimits.step));
 $('zoomIn').addEventListener('click', () => applyZoom(zoom + zoomLimits.step));
-window.addEventListener('resize', () => { if (!context) return; if (currentView === 'year') renderYear(); else fitMonthIndicators(); });
+window.addEventListener('resize', () => { if (!context) return; fitEventsLayout(); });
+new ResizeObserver(() => { if (!eventsPane.hidden) fitEventsLayout(); }).observe(eventsPane);
 buttons();
 post({type:'school-calendar:ready'});
 post({type:'school-timetables:ready'});
