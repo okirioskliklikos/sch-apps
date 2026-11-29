@@ -57,6 +57,10 @@
   .cal-event-summary:is(:hover,:focus-within) .cal-event-actions{opacity:1;pointer-events:auto}
 }
 .cal-events-resize{flex:0 0 10px;display:grid;place-items:center;cursor:col-resize;touch-action:none}
+@media(min-width:651px){
+  .cal-events-pane,.cal-events-resize{margin-block-start:-20px}
+  .cal-events-pane{margin-inline-end:-20px}
+}
 .cal-events-resize::after{content:'';width:3px;height:30px;border-radius:3px;background:var(--cal-line)}
 .cal-events-resize:is(:hover,:focus-visible)::after{background:var(--cal-selected)}
 @media(max-width:650px){
