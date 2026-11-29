@@ -2096,6 +2096,11 @@ function eventSummary(section, item, date) {
     if (!expand.hidden && !event.target.closest('button') && !window.getSelection()?.toString()) expand.click();
   });
   actions.append(edit, expand);
+  if (!title) {
+    const heading = document.createElement('strong');
+    heading.textContent = section.label;
+    body.prepend(heading, document.createElement('br'));
+  }
   row.append(category, body, actions);
   eventPreviewObserver.observe(preview);
   return row;
