@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Σχολικό Ημερολόγιο v1.41</title>
+<title>Σχολικό Ημερολόγιο v1.42</title>
 <link rel="stylesheet" href="_ui.css">
 <link rel="stylesheet" href="_subapp.css">
 <style>
@@ -324,7 +324,7 @@ body:has(#calendarEvents:not([hidden])) .zoom{right:var(--events-zoom-offset,18p
 </head>
 <body>
 <header class="page-head">
-  <div class="toolbar-brand"><h1><button class="brand-menu" type="button" title="Άνοιγμα κεντρικού μενού" aria-label="Σχολικό Ημερολόγιο — άνοιγμα κεντρικού μενού"><span class="app-mark" data-app-icon="calendar" aria-hidden="true"></span><span class="brand-text"><span>Σχολικό Ημερολόγιο</span><span class="small version">v1.41</span></span></button></h1></div>
+  <div class="toolbar-brand"><h1><button class="brand-menu" type="button" title="Άνοιγμα κεντρικού μενού" aria-label="Σχολικό Ημερολόγιο — άνοιγμα κεντρικού μενού"><span class="app-mark" data-app-icon="calendar" aria-hidden="true"></span><span class="brand-text"><span>Σχολικό Ημερολόγιο</span><span class="small version">v1.42</span></span></button></h1></div>
   <button id="save" class="save-main" type="button" disabled>Αποθήκευση</button>
   <button id="undo" type="button" disabled>Αναίρεση Όλων</button>
   <button id="tags" type="button" disabled>Ετικέτες…</button>
@@ -876,17 +876,34 @@ function refreshSelection(grid) {
   }
   updateYearSelectedDate();
 }
-function toggleMonth(grid, keys) {
-  const remove = monthIsSelected(keys);
-  selectedKeys = new Set(remove ? [] : keys);
-  if (!remove) selectedDate = fromKey(keys[0]);
-  selectionAnchor = remove ? null : selectedDate;
+function selectMonth(grid, keys, event) {
+  const first = fromKey(keys[0]);
+  if (event.shiftKey) {
+    selectionAnchor ||= inYear(selectedDate) ? selectedDate : first;
+    const anchorMonth = monthDelta(selectionAnchor, 0);
+    const start = anchorMonth < first ? anchorMonth : first;
+    const end = anchorMonth < first ? first : anchorMonth;
+    selectRange(start, new Date(end.getFullYear(), end.getMonth() + 1, 0, 12));
+    selectedDate = first;
+  } else {
+    const remove = monthIsSelected(keys);
+    if (event.ctrlKey || event.metaKey) {
+      selectedKeys ||= new Set(inYear(selectedDate) ? [dateKey(selectedDate)] : []);
+      for (const key of keys) {
+        if (remove) selectedKeys.delete(key);
+        else selectedKeys.add(key);
+      }
+    } else selectedKeys = new Set(remove ? [] : keys);
+    if (!remove) selectedDate = first;
+    selectionAnchor = remove && !selectedKeys.size ? null : first;
+  }
   refreshSelection(grid);
 }
 
 function enableRangeDrag(grid) {
   let drag = null, suppressClick = false;
-  const cellAt = target => target?.closest('[data-key]');
+  const daySelector = '[data-key]';
+  const monthSelector = '.year-month-label';
   const clearClickTimer = () => {
     clearTimeout(calendarClickTimer);
     calendarClickTimer = null;
@@ -894,25 +911,30 @@ function enableRangeDrag(grid) {
   grid.addEventListener('pointerdown', event => {
     suppressClick = false;
     if (event.pointerType !== 'mouse' || event.button !== 0 ||
-        event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest('button')) return;
-    const cell = cellAt(event.target);
-    if (!cell) return;
-    const start = fromKey(cell.dataset.key);
+        event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const month = event.target.closest(monthSelector);
+    if (!month && event.target.closest('button')) return;
+    const selector = month ? monthSelector : daySelector;
+    const target = event.target.closest(selector);
+    if (!target) return;
+    const start = fromKey(month ? month.dataset.days.split(' ')[0] : target.dataset.key);
     if (!inYear(start)) return;
-    drag = {id: event.pointerId, start, key: cell.dataset.key, moved: false};
+    drag = {id: event.pointerId, start, target, selector, moved: false};
   });
   window.addEventListener('pointermove', event => {
     if (!drag || event.pointerId !== drag.id) return;
     if (!(event.buttons & 1)) { drag = null; return; }
-    const cell = cellAt(document.elementFromPoint(event.clientX, event.clientY));
-    if (!cell || !grid.contains(cell) || cell.dataset.key === drag.key) return;
-    const date = fromKey(cell.dataset.key);
-    if (!inYear(date)) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(drag.selector);
+    if (!target || !grid.contains(target) || target === drag.target) return;
+    const month = drag.selector === monthSelector;
+    const selection = month ? target.dataset.days.split(' ') : fromKey(target.dataset.key);
+    if (!month && !inYear(selection)) return;
     clearClickTimer();
-    drag.key = cell.dataset.key;
+    drag.target = target;
     drag.moved = true;
     selectionAnchor = drag.start;
-    selectCell(grid, date, {shiftKey: true});
+    if (month) selectMonth(grid, selection, {shiftKey: true});
+    else selectCell(grid, selection, {shiftKey: true});
   });
   const finishDrag = event => {
     if (drag?.id !== event.pointerId) return;
@@ -975,7 +997,7 @@ function renderYear() {
     label.type = 'button'; label.className = 'year-month-label'; label.textContent = MONTHS[month];
     label.dataset.days = keys.join(' ');
     label.setAttribute('aria-pressed', String(monthIsSelected(keys)));
-    label.addEventListener('click', () => toggleMonth(grid, keys));
+    label.addEventListener('click', event => selectMonth(grid, keys, event));
     grid.append(label);
     for (let day = 1; day <= 31; day++) {
       const cell = document.createElement('div');
