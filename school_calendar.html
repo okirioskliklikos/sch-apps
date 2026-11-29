@@ -626,6 +626,7 @@ function latestDate() {
   return keys.length ? fromKey(keys[keys.length - 1]) : null;
 }
 function receiveContext(next) {
+  const initial = !context;
   const first = !context || context.school.year !== next.school.year;
   schoolMenu.close();
   if (first) {
@@ -650,6 +651,7 @@ function receiveContext(next) {
   $('schoolYearValue').textContent = next.school.year; $('schoolYear').hidden = !next.school.year;
   $('connection').hidden = true; $('calendarApp').hidden = false; $('zoomBar').hidden = false;
   render(); updateDirty();
+  if (initial && eventsInitiallyOpen) toggleEvents(true, false);
 }
 schoolHost.on('school-calendar:context', message => { if (!dirty && !busy) receiveContext(message.context); });
 schoolHost.on('school-timetables:context', message => { const c = message.context || {}; timetables = {periods: c.periods || [], programs: c.programs || [], ctx: {staff: c.staff || [], classes: c.classes || [], teachingHours: c.teachingHours || null}}; });
@@ -2027,9 +2029,12 @@ window.addEventListener('afterprint', () => { document.body.classList.remove('pr
 // ---- Events pane ----
 const eventsPane = $('calendarEvents'), eventsList = $('eventsList'), eventsResize = $('eventsResize');
 const eventsWidthKey = 'school-calendar:events-width';
+const eventsOpenKey = 'school-calendar:events-open';
+let eventsInitiallyOpen = false;
 const eventsMinWidth = 240, eventsMaxWidth = 760;
 let eventsWidth = 340;
 try {
+  eventsInitiallyOpen = localStorage.getItem(eventsOpenKey) === 'true';
   const savedWidth = Number(localStorage.getItem(eventsWidthKey));
   if (savedWidth >= eventsMinWidth && savedWidth <= eventsMaxWidth) eventsWidth = savedWidth;
 } catch {}
@@ -2153,7 +2158,10 @@ function setEventsWidth(width, save = false) {
   if (!eventsPane.hidden) fitEventsLayout();
 }
 setEventsWidth(eventsWidth);
-function toggleEvents(open) {
+function toggleEvents(open, save = true) {
+  if (save) {
+    try { localStorage.setItem(eventsOpenKey, String(open)); } catch {}
+  }
   eventsPane.hidden = eventsResize.hidden = !open;
   $('eventsToggle').setAttribute('aria-expanded', String(open));
   if (open) renderEventsPane();
