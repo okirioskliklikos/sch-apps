@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Σχολικό Ημερολόγιο v1.34</title>
+<title>Σχολικό Ημερολόγιο v1.42</title>
 <link rel="stylesheet" href="_ui.css">
 <link rel="stylesheet" href="_subapp.css">
 <style>
@@ -22,13 +22,78 @@
   --cal-director:#c32222;
   --cal-list-bg:#fafbfc;--cal-list-border:#d8dde1;--cal-panel-border:#cbd2d8;--cal-drop:#3479c5;--cal-drop-bg:#eef5ff;
   --cal-group-line:#aeb6bd;--cal-status-ok:#27733e;
-  --cal-print-line:#70777d;--cal-print-panel:#f1f2f3;--cal-print-school:#fff1a8
 }
 
 /* ---- Workspace ---- */
+#eventsToggle[aria-expanded="true"]{background:var(--cal-drop-bg);border-color:var(--cal-selected);color:var(--cal-selected)}
 .cal-app{display:flex;flex-direction:column;flex:1;min-height:0;overflow:auto}
+/* «Φίλτρα» and the view buttons sit 12px under the header, as far as the zoom is from the bottom of the window
+   (.zoom bottom:12px). The app moves up into the padding of .page-main (20px, 16px on narrow windows) and keeps
+   4px of its own, so that the focus outline of the buttons is not cut by its scrolling. */
+.cal-app{margin-block-start:-12px;padding-block-start:4px}
+@media(max-width:650px){.cal-app{margin-block-start:-8px}}
 .cal-app[hidden]{display:none}
-.cal-viewbar{display:flex;justify-content:flex-end;gap:6px;flex:none}
+.cal-workspace{display:flex;flex:1;min-height:0;min-width:0;--events-width:340px}
+.cal-workspace .cal-app{min-width:0}
+.cal-events-pane{flex:0 0 min(var(--events-width),50%);box-sizing:border-box;padding:8px 12px 12px;background:var(--school-ui-surface)}
+.cal-events-pane[hidden],.cal-events-resize[hidden]{display:none}
+.cal-events-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.cal-events-head h2{font-size:18px;margin:0}
+.cal-events-date{text-align:right;font-size:14px;margin:10px 0 4px;padding:4px 8px;border-radius:5px;background:var(--cal-weekday-bg)}
+.cal-event-summary{display:grid;grid-template-columns:20px minmax(0,1fr) 28px;gap:8px;align-items:start;padding:6px 4px;border-bottom:1px solid var(--cal-line);font-size:16px}
+:is(#eventsList,#printRoot)>section:has(+section)>.cal-event-summary:last-child{border-bottom:0}
+.cal-event-summary:has(.cal-event-expand:not([hidden])){cursor:pointer}
+.cal-event-summary:is(:hover,:focus-within){background:var(--cal-drop-bg)}
+.cal-event-category{color:var(--ind-ink)}
+.cal-event-category svg{width:18px;height:18px}
+.cal-event-text{overflow-wrap:anywhere;line-height:1.35}
+.cal-event-text p{margin:0}
+.cal-event-title{font-weight:700}
+.cal-event-text ul,.cal-event-text ol{margin:0;padding-inline-start:1.3em}
+.cal-event-text ul{list-style-type:disc}
+.cal-event-text ul ul{list-style-type:circle}
+.cal-event-text ol{list-style-type:decimal}
+.cal-event-preview:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.cal-event-actions{display:grid;gap:2px;grid-template-rows:24px 24px}
+.cal-event-actions button{width:26px;height:24px}
+.cal-event-actions button[aria-expanded="true"] svg{transform:rotate(180deg)}
+@media(hover:hover){
+  .cal-event-actions{opacity:0;pointer-events:none}
+  .cal-event-summary:is(:hover,:focus-within) .cal-event-actions{opacity:1;pointer-events:auto}
+}
+.cal-events-resize{flex:0 0 10px;display:grid;place-items:center;cursor:col-resize;touch-action:none}
+@media(min-width:651px){
+  .cal-events-pane,.cal-events-resize{margin-block-start:-20px}
+  .cal-events-pane{margin-inline-end:-20px}
+}
+.cal-events-resize::after{content:'';width:3px;height:30px;border-radius:3px;background:var(--cal-line)}
+.cal-events-resize:is(:hover,:focus-visible)::after{background:var(--cal-selected)}
+@media(max-width:650px){
+  .cal-workspace{flex-direction:column;--subapp-stacked:1}
+  .cal-events-pane{flex:0 1 auto;max-height:42%}
+  .cal-events-resize{display:none}
+}
+.cal-toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex:none}
+.cal-viewbar{display:flex;gap:6px;flex:none}
+.cal-filterbar{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.cal-filterbar>button{flex:none;border-radius:999px}
+.cal-filter-chips{display:grid;gap:5px;min-width:0;padding-block:4px}
+.cal-filter-chips:not(:has(.school-tag)){display:none}
+.cal-filterbar .school-tag-label>.ui-icon-text{display:block;overflow:hidden;text-overflow:ellipsis}
+.ui-menu:has(>.cal-filter-panel),.cal-filter-submenu.ui-menu{width:max-content;min-width:0}
+.cal-filter-options{padding:6px}
+.cal-filter-options.ui-menu{padding-block:9px}
+.cal-filter-category>button[aria-expanded="true"]{background:var(--school-ui-primary-bg);color:var(--school-ui-primary-text)}
+@media(min-width:720px) and (min-height:400px){
+  .ui-menu:has(>.cal-filter-panel){overflow:visible}
+  .cal-filter-category{position:relative}
+  .cal-filter-submenu.ui-menu{
+    position:absolute;top:0;left:calc(100% + 10px);max-height:min(50dvh,calc(100dvh - 240px))
+  }
+}
+.cal-filter-options .school-tag,.cal-filter-options .ui-icon-text{white-space:normal}
+.cal-filter-panel .school-tag,.cal-filterbar .school-tag{--ui-icon-text-size:var(--school-ui-icon-size-small)}
+.cal-filter-type{--school-tag-bg:var(--ind-bg);--school-tag-ink:var(--ind-ink);--school-tag-border:var(--ind-line)}
 .cal-view-toggle{width:var(--school-ui-control-height);padding-left:0;padding-right:0;display:inline-flex;align-items:center;justify-content:center}
 .cal-view-toggle svg{display:block;width:var(--school-ui-icon-size);height:var(--school-ui-icon-size)}
 .monthbar{display:flex;align-items:center;justify-content:center;gap:12px;padding:4px 12px 11px;flex:none}
@@ -48,6 +113,7 @@
 .day-number{font-weight:700;font-size:calc(15px * var(--scale));position:absolute;left:calc(8px * var(--scale));top:calc(7px * var(--scale))}
 :is(.day,.year-day):hover{box-shadow:inset 0 0 0 2px var(--cal-hover)}
 :is(.day,.year-day):focus{outline:2px solid var(--cal-selected);outline-offset:-2px}
+#calendar,#yearGrid{user-select:none}
 :is(.day,.year-day).selected-day{box-shadow:inset 0 0 0 2px var(--cal-selected)}
 
 /* Indicators of the sections of a day (DAY_SECTIONS), each at the fixed place of its section in a grid at the bottom
@@ -71,18 +137,24 @@
 :is(.year-day,.day.cal-compact) .cal-ind :is(svg,.cal-ind-count){display:none}
 :is(.year-day,.day.cal-compact) .cal-ind::before{content:"";width:min(8px,80%);aspect-ratio:1;border-radius:50%;background:var(--ind-dot)}
 :is(.year-day,.day.cal-compact) .cal-ind:hover::before{box-shadow:0 0 0 2px var(--ind-line)}
+/* Filters: a meeting where the selected teachers are only absent has a hollow indicator (dot with an empty centre,
+   chip with a dashed frame and no fill). */
+.cal-ind.is-absent{border-style:dashed;border-color:var(--ind-ink);background:transparent}
+:is(.year-day,.day.cal-compact) .cal-ind.is-absent::before{box-sizing:border-box;border:1.5px solid var(--ind-dot);background:transparent}
 
 /* School year */
 .year-selected-date{width:calc(88% * var(--scale));margin:8px auto 0;text-align:right;color:var(--school-ui-muted);font-size:14px;font-weight:600}
 .year-grid{display:grid;width:calc(88% * var(--scale));margin:0 auto;grid-template-columns:minmax(110px,1.1fr) repeat(31,minmax(0,1fr));border-top:1px solid var(--cal-line);border-left:1px solid var(--cal-line);background:var(--school-ui-surface)}
 .year-corner,.year-day-header{height:calc(34px * var(--scale));display:flex;align-items:center;justify-content:center;background:var(--cal-weekday-bg);border-right:1px solid var(--cal-line);border-bottom:1px solid var(--cal-line);font-size:calc(13px * var(--scale));font-weight:700}
-.year-month-label{display:flex;align-items:center;padding-left:8px;font-size:calc(13px * var(--scale));font-weight:700;background:var(--cal-weekday-bg);border-right:1px solid var(--cal-line);border-bottom:1px solid var(--cal-line);white-space:nowrap}
+.year-month-label{display:flex;border:0;border-radius:0;padding:0;cursor:pointer;align-items:center;padding-left:8px;font-size:calc(13px * var(--scale));font-weight:700;background:var(--cal-weekday-bg);border-right:1px solid var(--cal-line);border-bottom:1px solid var(--cal-line);white-space:nowrap}
 .year-day{position:relative;overflow:hidden;width:100%;height:100%;border-right:1px solid var(--cal-line);border-bottom:1px solid var(--cal-line);cursor:default}
 .year-day.invalid{background:var(--cal-invalid)}
 .year-day.invalid:hover{box-shadow:none}
 
 /* Zoom: the shared .ui-zoom of _ui.css; here only its place. */
 .zoom{position:fixed;right:18px;bottom:12px;z-index:20}
+body:has(#calendarEvents:not([hidden])) .zoom{right:var(--events-zoom-offset,18px)}
+@media(max-width:650px){body:has(#calendarEvents:not([hidden])) .zoom{bottom:calc(var(--events-pane-height,0px) + 18px)}}
 
 @media(max-width:720px){
   .calendar{grid-template-rows:calc(30px * var(--scale));grid-auto-rows:minmax(calc(74px * var(--scale)),auto)}
@@ -237,68 +309,46 @@
   .ssd-date-time{justify-self:start;width:100%}
 }
 
-/* Print options */
-.school-confirm.cal-print-dialog{width:min(650px,calc(100vw - 32px))}
-.cal-print-dialog fieldset{border:0;margin:14px 0 0;padding:0;min-width:0}
-.cal-print-dialog legend{font-weight:700;padding:0;margin-bottom:6px}
-.cal-print-dialog .choice-row{display:flex;gap:6px 16px;flex-wrap:wrap}
-.cal-print-dialog .choice-row label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:400}
-.cal-print-dialog .choice-row input{margin:0;width:17px;height:17px;accent-color:var(--school-ui-focus)}
-.cal-print-dialog .print-range{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.cal-print-dialog .print-range input[type=text],.cal-print-dialog input.cal-date{width:150px}
-.cal-print-dialog .ui-helper{margin-top:5px}
-
-/* ---- Print ---- */
-#printRoot[hidden]{display:none}
-.print-page{position:relative;width:174mm;height:264mm;box-sizing:border-box;background:#fff;break-after:page;page-break-after:always}
-.print-page:last-child{break-after:auto;page-break-after:auto}
-.print-page-body{height:252mm;display:flex;flex-direction:column;overflow:visible;box-sizing:border-box}
-.print-page-footer{position:absolute;left:0;right:0;bottom:0;height:4mm;display:flex;align-items:center;justify-content:center;font-size:10pt;color:#000}
-.print-item{margin:0 0 17px;break-inside:avoid;white-space:normal}
-.school-panel{border:1.5px solid var(--cal-print-line);background:var(--cal-print-panel);padding:12px 14px;margin-top:14px;border-radius:5px}
-.school-panel.print-first{margin-top:0}
-.single-content-panel{padding:6px 14px 9px;margin-top:0}
-.print-heading-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;width:100%;min-height:1.35em;margin:0 0 5px}
-.print-heading-row.single-content-heading{box-sizing:border-box;width:calc(100% + 28px);border-bottom:1.5px solid var(--cal-print-line);border-radius:0;padding:9px 14px 6px;margin:-6px -14px 7px}
-.print-heading-label{grid-column:1;justify-self:start;text-align:left;font-weight:700}
-.print-item .print-date{grid-column:2;justify-self:center;display:block;width:auto;text-align:center;font-size:13pt;font-weight:bold;margin:0;white-space:nowrap}
-.print-label{display:block;box-sizing:border-box;font-weight:bold;margin:4px 0 5px}
-.print-label.notes-after-school{text-align:left;margin:0 0 3px}
-.notes-divider{box-sizing:border-box;width:calc(100% + 28px);border-top:1.5px solid var(--cal-print-line);margin:4px -14px 6px}
-.notes-divider.before-notes{margin:8px -14px 6px}
-.print-body{line-height:1.5}
-.print-body p{margin:0 0 4px}
-.combined-school-panel .single-content-heading{background-color:var(--cal-print-school)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.combined-school-panel .school-entry-body{box-sizing:border-box;width:calc(100% + 28px);margin:-7px -14px -8px;background-color:var(--cal-print-school)!important;padding:8px 24px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* Print the same event list at the full width of each page. */
 @media print{
   @page{size:A4;margin:16mm 18mm}
-  html:where(.subapp-page) body{height:auto;display:block;overflow:visible;background:#fff}
+  html:where(.subapp-page) body.printing{height:auto;display:block;overflow:visible;background:#fff}
   body.printing>*:not(#printRoot){display:none!important}
-  body.printing #printRoot{display:block!important;position:static!important;width:auto!important;margin:0!important;padding:0!important;color:#000;background:#fff}
-  #printRoot,#printRoot *{color:#000!important}
-  #printRoot .print-page{width:100%;height:264mm}
-  #printRoot .print-page-body{height:252mm}
-  #printRoot .print-item{margin-bottom:14px;break-inside:avoid}
-  #printRoot .print-date{font-size:13pt}
-  #printRoot .print-body{font-size:11pt}
+  #printRoot{print-color-adjust:exact}
+  #printRoot, #printRoot *{color:#000!important}
+  #printRoot .cal-events-date{break-after:avoid}
+  #printRoot .cal-event-summary{display:block;position:relative;padding-inline-start:32px;break-inside:avoid}
+  #printRoot .cal-event-category{position:absolute;inset-inline-start:4px}
 }
 </style>
 </head>
 <body>
 <header class="page-head">
-  <div class="toolbar-brand"><h1><button class="brand-menu" type="button" title="Άνοιγμα κεντρικού μενού" aria-label="Σχολικό Ημερολόγιο — άνοιγμα κεντρικού μενού"><span class="app-mark" data-app-icon="calendar" aria-hidden="true"></span><span class="brand-text"><span>Σχολικό Ημερολόγιο</span><span class="small version">v1.34</span></span></button></h1></div>
+  <div class="toolbar-brand"><h1><button class="brand-menu" type="button" title="Άνοιγμα κεντρικού μενού" aria-label="Σχολικό Ημερολόγιο — άνοιγμα κεντρικού μενού"><span class="app-mark" data-app-icon="calendar" aria-hidden="true"></span><span class="brand-text"><span>Σχολικό Ημερολόγιο</span><span class="small version">v1.42</span></span></button></h1></div>
   <button id="save" class="save-main" type="button" disabled>Αποθήκευση</button>
   <button id="undo" type="button" disabled>Αναίρεση Όλων</button>
   <button id="tags" type="button" disabled>Ετικέτες…</button>
-  <button id="print" type="button" disabled>Εκτύπωση...</button>
+  <button id="print" type="button" data-school-icon="print" disabled>Εκτύπωση</button>
   <div class="header-right"><span id="schoolYear" class="school-year-indicator" hidden><span>Σχολικό έτος:</span> <span id="schoolYearValue"></span></span></div>
 </header>
 <main id="root" class="page-main">
   <p id="connection" class="subapp-connection">Άνοιξε το «Σχολικό Ημερολόγιο» από το Κεντρικό Μενού, αφού ανοίξεις το αρχείο πληροφοριών του σχολείου. Απαιτείται η τελευταία έκδοση του index.html.</p>
+  <div class="cal-workspace" id="calendarWorkspace">
   <div id="calendarApp" class="cal-app" hidden>
-    <div class="cal-viewbar" role="group" aria-label="Προβολή ημερολογίου">
-      <button id="monthViewBtn" class="ui-toggle cal-view-toggle" data-school-icon="calendar-month" type="button" aria-label="Προβολή μήνα" aria-pressed="false" title="Προβολή μήνα"></button>
-      <button id="yearViewBtn" class="ui-toggle cal-view-toggle" data-school-icon="calendar-year" type="button" aria-label="Προβολή σχολικού έτους" aria-pressed="true" title="Προβολή σχολικού έτους"></button>
+    <div class="cal-toolbar">
+      <div class="cal-filterbar" role="group" aria-label="Φίλτρα ημερολογίου">
+        <button id="filters" type="button" aria-haspopup="dialog" aria-expanded="false" data-school-icon-end="chevron-down">Φίλτρα</button>
+        <div class="cal-filter-chips">
+          <div id="typeFilterChips" class="school-tags"></div>
+          <div id="fixedFilterChips" class="school-tags"></div>
+          <div id="generalFilterChips" class="school-tags"></div>
+        </div>
+      </div>
+      <div class="cal-viewbar" role="group" aria-label="Προβολή ημερολογίου">
+        <button id="monthViewBtn" class="ui-toggle cal-view-toggle" data-school-icon="calendar-month" type="button" aria-label="Προβολή μήνα" aria-pressed="false" title="Προβολή μήνα"></button>
+        <button id="yearViewBtn" class="ui-toggle cal-view-toggle" data-school-icon="calendar-year" type="button" aria-label="Προβολή σχολικού έτους" aria-pressed="true" title="Προβολή σχολικού έτους"></button>
+        <button id="eventsToggle" class="ui-toggle cal-view-toggle" data-school-icon="panel-right" type="button" aria-controls="calendarEvents" aria-expanded="false" title="Γεγονότα" aria-label="Γεγονότα"></button>
+      </div>
     </div>
     <div class="monthbar" id="monthBar" hidden>
       <button class="monthnav ui-icon-button" id="prevMonth" type="button" aria-label="Προηγούμενος μήνας" title="Προηγούμενος μήνας" data-school-icon="chevron-left"></button>
@@ -306,11 +356,17 @@
       <button class="monthnav ui-icon-button" id="nextMonth" type="button" aria-label="Επόμενος μήνας" title="Επόμενος μήνας" data-school-icon="chevron-right"></button>
     </div>
     <div class="yearbar" id="yearBar"><h2 id="yearTitle">—</h2></div>
-    <section class="calendar-wrap" id="monthWrap" aria-label="Ημερολόγιο μήνα" hidden><div class="calendar" id="calendar" role="grid"></div></section>
+    <section class="calendar-wrap" id="monthWrap" aria-label="Ημερολόγιο μήνα" hidden><div class="calendar" id="calendar" role="grid" aria-multiselectable="true"></div></section>
     <section class="calendar-wrap" id="yearWrap" aria-label="Ημερολόγιο σχολικού έτους">
-      <div class="year-grid" id="yearGrid" role="grid"></div>
+      <div class="year-grid" id="yearGrid" role="grid" aria-multiselectable="true"></div>
       <div class="year-selected-date" id="yearSelectedDate" aria-live="polite"></div>
     </section>
+  </div>
+  <div id="eventsResize" class="cal-events-resize" role="separator" tabindex="0" aria-label="Πλάτος μπάρας γεγονότων" aria-orientation="vertical" aria-controls="calendarEvents" hidden></div>
+  <aside id="calendarEvents" class="subapp-side-pane cal-events-pane" aria-labelledby="eventsHeading" hidden>
+    <div class="cal-events-head"><h2 id="eventsHeading">Γεγονότα</h2><button id="eventsClose" class="ui-icon-button" data-school-icon="close" type="button" aria-label="Κλείσιμο γεγονότων" title="Κλείσιμο γεγονότων"></button></div>
+    <div id="eventsList"></div>
+  </aside>
   </div>
 </main>
 <div class="zoom ui-zoom" id="zoomBar" hidden><button id="zoomOut" class="ui-icon-button" type="button" aria-label="Σμίκρυνση" title="Σμίκρυνση" data-school-icon="minus"></button><button id="zoomLabel" class="ui-zoom-level" type="button" title="Επαναφορά ζουμ στο 100%"><span>100%</span></button><button id="zoomIn" class="ui-icon-button" type="button" aria-label="Μεγέθυνση" title="Μεγέθυνση" data-school-icon="plus"></button></div>
@@ -356,6 +412,9 @@ let cal = emptyCalendar(), savedJson = calendarJson(cal), dirty = false, busy = 
 let tagRegistry = emptyTags(), savedTagsJson = calendarJson(tagRegistry);
 let startYear = 0, currentView = 'year', calendarClickTimer = null;
 let displayed = new Date(), selectedDate = new Date();
+let selectionAnchor = null, selectedKeys = null;
+const filterTypes = new Set();
+let filterTags = [];
 let zoom = 100, zoomLimits = {min:70, max:150, step:10};
 
 // ---- Data ----
@@ -436,24 +495,42 @@ const hasEvents = events => Array.isArray(events) && events.length > 0;
 const hasDayContent = entry => hasPersonal(entry.personalNotes) || hasBook(entry.schoolLifeBook) || hasEvents(entry.behaviorEvents);
 // Sections of a day, in the order of the day menu. Each one: key (its choice in the menu), label, aria (in the label
 // of the day cell), tone (CSS rule .cal-ind-<tone> with its colours), icon (schoolIcon), slot [column, row] of its chip
-// and dot (row 1 is the bottom row, filled first), count(key) (0: nothing on the day), number (the chip
-// shows the count) and open(date) (its window). A new section is one more entry here and one .cal-ind-<tone> rule.
+// and dot (row 1 is the bottom row, filled first), items(key) (the entries of the section on that day, each with the
+// tags that the calendar filters look at), number (the chip shows the count) and open(date) (its window). A new section
+// is one more entry here and one .cal-ind-<tone> rule.
+// For the filters an event also has its scored students and classes (scores), and a meeting the tags of its subject
+// and its present staff (tags), and its absent staff (absent). Staff who are neither present nor absent do not count.
+const eventFilterItem = event => ({...event, tags: [...event.tags, ...event.scores.map(({type, id}) => ({type, id}))]});
+const staffRefs = ids => ids.filter(Boolean).map(id => ({type:'staff', id}));
+const meetingFilterItem = meeting => ({html:meeting.subject.html, tags: [...meeting.subject.tags, ...staffRefs(meeting.present)], absent: staffRefs(meeting.absent)});
 const DAY_SECTIONS = [
   {key:'personalNotes', label:'Προσωπικές Σημειώσεις', aria:'προσωπικές σημειώσεις', tone:'personal', icon:'note', slot:[1, 1], number:true,
-    count: key => (getEntry(key).personalNotes || []).filter(note => hasHtml(note.html)).length, open: date => editDay(date, 'personalNotes')},
+    items: key => getEntry(key).personalNotes.filter(note => hasHtml(note.html)), open: (date, id) => editPersonalNotes(date, id)},
   {key:'schoolLifeBook', label:'Βιβλίο Σχολικής Ζωής', aria:'βιβλίο σχολικής ζωής', tone:'school', icon:'book', slot:[2, 1], number:false,
-    count: key => hasBook(getEntry(key).schoolLifeBook) ? 1 : 0, open: date => editDay(date, 'schoolLifeBook')},
+    items: key => hasBook(getEntry(key).schoolLifeBook) ? [getEntry(key).schoolLifeBook] : [], open: date => editDay(date, 'schoolLifeBook')},
   {key:'behaviorEvents', label:'Ποινές / Επιβραβεύσεις', aria:'ποινές / επιβραβεύσεις', tone:'behavior', icon:'scale', slot:[3, 1], number:true,
-    count: key => (getEntry(key).behaviorEvents || []).length, open: date => editBehaviorEvents(date)},
+    items: key => getEntry(key).behaviorEvents.map(eventFilterItem), open: (date, id) => editBehaviorEvents(date, id)},
   {key:'ped', label:'Παιδαγωγική Συνάντηση', aria:'παιδαγωγική συνάντηση', tone:'ped', icon:'meeting', slot:[1, 2], number:false,
-    count: key => cal.pedagogicMeetings[key] ? 1 : 0, open: date => openMeeting('ped', date)},
+    items: key => cal.pedagogicMeetings[key] ? [meetingFilterItem(cal.pedagogicMeetings[key])] : [], open: date => openMeeting('ped', date)},
   {key:'ssd', label:'Συνεδρίαση Συλλόγου Διδασκόντων', aria:'συνεδρίαση Συλλόγου Διδασκόντων', tone:'ssd', icon:'meeting', slot:[2, 2], number:false,
-    count: key => cal.ssdMeetings[key] ? 1 : 0, open: date => openMeeting('ssd', date)}
+    items: key => cal.ssdMeetings[key] ? [meetingFilterItem(cal.ssdMeetings[key])] : [], open: date => openMeeting('ssd', date)}
 ];
 // Rows of the dots: always all of them, so that every dot keeps its place.
 const DAY_ROWS = Math.max(...DAY_SECTIONS.map(section => section.slot[1]));
 // The sections that have content on a day, with their count.
-const daySections = key => DAY_SECTIONS.map(section => ({section, count: section.count(key)})).filter(item => item.count > 0);
+// absent: every entry that matches has the selected staff only as absent (its indicator is hollow).
+function matchingSections(key) {
+  return DAY_SECTIONS.filter(section => !filterTypes.size || filterTypes.has(section.key))
+    .map(section => {
+      return {section, items: section.items(key).filter(matchesEventTags)};
+    })
+    .filter(({items}) => items.length);
+}
+function daySections(key) {
+  return matchingSections(key).map(({section, items}) =>
+    ({section, count:items.length, absent:items.every(onlyAbsent)}));
+
+}
 const noteId = () => crypto.randomUUID();
 // A cancelled confirmation inside a dialog: the dialog stays open and shows no error.
 const cancelled = () => Object.assign(Error('Η ενέργεια ακυρώθηκε.'), {name:'AbortError'});
@@ -519,9 +596,17 @@ function latestDate() {
   return keys.length ? fromKey(keys[keys.length - 1]) : null;
 }
 function receiveContext(next) {
+  const initial = !context;
   const first = !context || context.school.year !== next.school.year;
+  schoolMenu.close();
+  if (first) {
+    filterTypes.clear();
+    filterTags = [];
+  }
   context = next;
-  startYear = Number(String(next.school.year).slice(0, 4));
+  const nextYear = Number(String(next.school.year).slice(0, 4));
+  if (nextYear !== startYear) { selectedKeys = null; selectionAnchor = null; }
+  startYear = nextYear;
   cal = normalizeCalendar(next.calendar);
   savedJson = calendarJson(cal);
   tagRegistry = normalizeTags(next.tags);
@@ -536,6 +621,7 @@ function receiveContext(next) {
   $('schoolYearValue').textContent = next.school.year; $('schoolYear').hidden = !next.school.year;
   $('connection').hidden = true; $('calendarApp').hidden = false; $('zoomBar').hidden = false;
   render(); updateDirty();
+  if (initial && eventsInitiallyOpen) toggleEvents(true, false);
 }
 schoolHost.on('school-calendar:context', message => { if (!dirty && !busy) receiveContext(message.context); });
 schoolHost.on('school-timetables:context', message => { const c = message.context || {}; timetables = {periods: c.periods || [], programs: c.programs || [], ctx: {staff: c.staff || [], classes: c.classes || [], teachingHours: c.teachingHours || null}}; });
@@ -589,16 +675,136 @@ function applyZoom(value, report = true) {
   if (report && changed) { post({type:'school-calendar:zoom', zoom}); if (context) { if (currentView === 'year') renderYear(); else fitMonthIndicators(); } }
 }
 
+// ---- Calendar filters (view state only) ----
+const hasRef = (list, ref) => (list || []).some(tag => G.same(ref, tag));
+// Every selected tag is on the entry, as a tag, a participant or (in meetings) an absent teacher.
+function matchesEventTags(item) {
+  return filterTags.every(ref => hasRef(item.tags, ref) || hasRef(item.absent, ref));
+}
+// A meeting where none of the selected teachers is present (or a tag of its subject), only absent: a present one wins.
+function onlyAbsent(item) {
+  const staff = filterTags.filter(ref => ref.type === 'staff');
+  return staff.some(ref => hasRef(item.absent, ref)) && !staff.some(ref => hasRef(item.tags, ref));
+}
+
+function typeChip(section) {
+  const chip = document.createElement('span');
+  chip.className = 'school-tag cal-filter-type cal-ind-' + section.tone;
+  chip.innerHTML = schoolIconText(section.icon, section.label);
+  return chip;
+}
+
+function renderFilterChips() {
+  const data = tagData();
+  filterTags = filterTags.filter(ref => !G.resolve(ref, data).missing);
+  const types = DAY_SECTIONS.filter(section => filterTypes.has(section.key)).map(section => {
+    const chip = typeChip(section);
+    schoolTags.makeRemovable(chip, 'Αφαίρεση τύπου: ' + section.label, () => {
+      filterTypes.delete(section.key);
+      render();
+      $('filters').focus();
+    });
+    return chip;
+  });
+  const onRemove = ref => {
+    filterTags = filterTags.filter(tag => !G.same(tag, ref));
+    render();
+    $('filters').focus();
+  };
+  const fixed = schoolTags.chips(filterTags.filter(ref => ref.type !== 'general'), data, {onRemove});
+  const general = schoolTags.chips(filterTags.filter(ref => ref.type === 'general'), data, {onRemove});
+  $('typeFilterChips').replaceChildren(...types);
+  $('fixedFilterChips').replaceChildren(...fixed.children);
+  $('generalFilterChips').replaceChildren(...general.children);
+}
+
+function openFilters() {
+  const button = $('filters');
+  if (button.getAttribute('aria-expanded') === 'true') {
+    schoolMenu.close();
+    button.focus();
+    return;
+  }
+  const panel = document.createElement('div'); panel.className = 'cal-filter-panel';
+  const types = document.createElement('div'); types.className = 'cal-filter-options';
+  const checkboxes = DAY_SECTIONS.map(section => {
+    const label = document.createElement('label'); label.className = 'school-tag-option';
+    const box = document.createElement('input'); box.type = 'checkbox'; box.checked = filterTypes.has(section.key);
+    box.addEventListener('change', () => {
+      if (box.checked) filterTypes.add(section.key);
+      else filterTypes.delete(section.key);
+      render();
+    });
+    label.append(box, typeChip(section));
+    types.append(label);
+    return box;
+  });
+  const tagPicker = types => schoolTags.inlinePicker({
+    types, refs: filterTags.filter(ref => types.includes(ref.type)), data: tagData(),
+    onChange: refs => {
+      filterTags = [...filterTags.filter(ref => !types.includes(ref.type)), ...refs];
+      render();
+    }
+  });
+  const sideLayout = matchMedia('(min-width:720px) and (min-height:400px)');
+  const fixed = tagPicker(['staff', 'class', 'student']), general = tagPicker(['general']);
+  const submenus = [
+    ['Τύποι γεγονότων', types],
+    ['Σταθερές ετικέτες', fixed.element],
+    ['Γενικές ετικέτες', general.element]
+  ].map(([label, content], index) => {
+    const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'ui-menu-item';
+    toggle.innerHTML = schoolIconText('chevron-right', label, {end:true});
+    const category = document.createElement('div'); category.className = 'cal-filter-category';
+    content.classList.add('cal-filter-submenu');
+    content.classList.toggle('ui-menu', sideLayout.matches);
+    content.id = 'cal-filter-options-' + index;
+    content.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', content.id);
+    category.append(toggle, content);
+    panel.append(category);
+    return {toggle, content};
+  });
+  for (const {toggle, content} of submenus) {
+    toggle.addEventListener('click', () => {
+      const open = content.hidden;
+      for (const submenu of submenus) {
+        const visible = open && submenu.content === content;
+        submenu.content.hidden = !visible;
+        submenu.toggle.setAttribute('aria-expanded', String(visible));
+      }
+      if (open) content.querySelector('input[type="search"]')?.focus();
+    });
+  }
+  const divider = document.createElement('div'); divider.className = 'ui-menu-separator'; divider.setAttribute('role', 'separator');
+  const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'ui-menu-item'; clear.textContent = 'Καθαρισμός φίλτρων';
+  clear.addEventListener('click', () => {
+    filterTypes.clear(); filterTags = [];
+    for (const box of checkboxes) box.checked = false;
+    fixed.setRefs([]); general.setRefs([]);
+    render();
+  });
+  panel.append(divider, clear);
+  const updateSubmenuLayout = () => {
+    for (const {content} of submenus) content.classList.toggle('ui-menu', sideLayout.matches);
+  };
+  sideLayout.addEventListener('change', updateSubmenuLayout);
+  schoolMenu.open(button, [], {label:'Φίλτρα ημερολογίου', align:'start', content:panel})
+    .finally(() => sideLayout.removeEventListener('change', updateSubmenuLayout));
+}
+$('filters').addEventListener('click', openFilters);
+
 // ---- Rendering ----
 // The indicators of a day cell: one button per section with content, which opens that section.
 function dayIndicators(date, sections) {
   const box = document.createElement('div'); box.className = 'cal-indicators';
   box.style.setProperty('--ind-rows', DAY_ROWS);
-  for (const {section, count} of sections) {
+  for (const {section, count, absent} of sections) {
     const button = document.createElement('button');
-    button.type = 'button'; button.tabIndex = -1; button.className = `cal-ind cal-ind-${section.tone}`;
+    button.type = 'button'; button.tabIndex = -1; button.className = `cal-ind cal-ind-${section.tone}` + (absent ? ' is-absent' : '');
     button.style.setProperty('--ind-col', section.slot[0]); button.style.setProperty('--ind-row', DAY_ROWS - section.slot[1] + 1);
-    const title = section.number ? `${section.label}: ${count}` : section.label;
+    const title = (section.number ? `${section.label}: ${count}` : section.label) + (absent ? ' (απών)' : '');
     button.title = title; button.setAttribute('aria-label', `Άνοιγμα: ${title}`);
     button.innerHTML = schoolIcon(section.icon) + (section.number ? `<span class="cal-ind-count">${count}</span>` : '');
     button.addEventListener('click', event => { event.stopPropagation(); openSection(section, date); });
@@ -611,9 +817,9 @@ function dayIndicators(date, sections) {
 function decorateDay(cell, date, label) {
   const key = dateKey(date), sections = daySections(key);
   cell.dataset.key = key; cell.tabIndex = 0; cell.setAttribute('role', 'gridcell');
-  cell.setAttribute('aria-label', label + sections.map(({section, count}) => ` — ${section.aria}${section.number ? ` (${count})` : ''}`).join(''));
+  cell.setAttribute('aria-label', label + sections.map(({section, count, absent}) => ` — ${section.aria}${section.number ? ` (${count})` : ''}${absent ? ' (απών)' : ''}`).join(''));
   if (sections.length) cell.append(dayIndicators(date, sections));
-  if (key === dateKey(selectedDate)) cell.classList.add('selected-day');
+  decorateSelection(cell);
 }
 // A month cell keeps its height: when its chips would reach the day number (narrow window, small zoom), it shows
 // the dots of the school year instead.
@@ -626,11 +832,129 @@ function fitMonthIndicators() {
     if (narrow || box.offsetTop < number.offsetTop + number.offsetHeight + 2) cell.classList.add('cal-compact');
   }
 }
-function selectCell(container, cell, date) {
-  selectedDate = date;
-  container.querySelectorAll('.selected-day').forEach(item => item.classList.remove('selected-day'));
-  cell.classList.add('selected-day');
+function decorateSelection(cell) {
+  const active = cell.dataset.key === dateKey(selectedDate);
+  const selected = selectedKeys ? selectedKeys.has(cell.dataset.key) : active;
+  cell.classList.toggle('selected-day', selected);
+  cell.setAttribute('aria-selected', String(selected));
 }
+function selectRange(start, end) {
+  selectedKeys = new Set();
+  const first = start < end ? start : end;
+  const last = start < end ? end : start;
+  for (const day = new Date(first); day <= last; day.setDate(day.getDate() + 1)) {
+    selectedKeys.add(dateKey(day));
+  }
+}
+function selectCell(container, date, event = {}) {
+  const key = dateKey(date);
+  if (event.shiftKey && inYear(date)) {
+    selectionAnchor ||= inYear(selectedDate) ? selectedDate : date;
+    selectRange(selectionAnchor, date);
+  } else if ((event.ctrlKey || event.metaKey) && inYear(date)) {
+    selectedKeys ||= new Set(inYear(selectedDate) ? [dateKey(selectedDate)] : []);
+    if (selectedKeys.has(key)) selectedKeys.delete(key);
+    else selectedKeys.add(key);
+    selectionAnchor = date;
+  } else {
+    selectedKeys = null;
+    selectionAnchor = inYear(date) ? date : null;
+  }
+  selectedDate = date;
+  refreshSelection(container);
+}
+
+function monthIsSelected(keys) {
+  return keys.every(key => selectedKeys ? selectedKeys.has(key) : key === dateKey(selectedDate));
+}
+function refreshSelection(grid) {
+  grid.querySelectorAll('[data-key]').forEach(decorateSelection);
+  renderEventsPane();
+  if (grid.id !== 'yearGrid') return;
+  for (const label of grid.querySelectorAll('.year-month-label')) {
+    label.setAttribute('aria-pressed', String(monthIsSelected(label.dataset.days.split(' '))));
+  }
+  updateYearSelectedDate();
+}
+function selectMonth(grid, keys, event) {
+  const first = fromKey(keys[0]);
+  if (event.shiftKey) {
+    selectionAnchor ||= inYear(selectedDate) ? selectedDate : first;
+    const anchorMonth = monthDelta(selectionAnchor, 0);
+    const start = anchorMonth < first ? anchorMonth : first;
+    const end = anchorMonth < first ? first : anchorMonth;
+    selectRange(start, new Date(end.getFullYear(), end.getMonth() + 1, 0, 12));
+    selectedDate = first;
+  } else {
+    const remove = monthIsSelected(keys);
+    if (event.ctrlKey || event.metaKey) {
+      selectedKeys ||= new Set(inYear(selectedDate) ? [dateKey(selectedDate)] : []);
+      for (const key of keys) {
+        if (remove) selectedKeys.delete(key);
+        else selectedKeys.add(key);
+      }
+    } else selectedKeys = new Set(remove ? [] : keys);
+    if (!remove) selectedDate = first;
+    selectionAnchor = remove && !selectedKeys.size ? null : first;
+  }
+  refreshSelection(grid);
+}
+
+function enableRangeDrag(grid) {
+  let drag = null, suppressClick = false;
+  const daySelector = '[data-key]';
+  const monthSelector = '.year-month-label';
+  const clearClickTimer = () => {
+    clearTimeout(calendarClickTimer);
+    calendarClickTimer = null;
+  };
+  grid.addEventListener('pointerdown', event => {
+    suppressClick = false;
+    if (event.pointerType !== 'mouse' || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const month = event.target.closest(monthSelector);
+    if (!month && event.target.closest('button')) return;
+    const selector = month ? monthSelector : daySelector;
+    const target = event.target.closest(selector);
+    if (!target) return;
+    const start = fromKey(month ? month.dataset.days.split(' ')[0] : target.dataset.key);
+    if (!inYear(start)) return;
+    drag = {id: event.pointerId, start, target, selector, moved: false};
+  });
+  window.addEventListener('pointermove', event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!(event.buttons & 1)) { drag = null; return; }
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(drag.selector);
+    if (!target || !grid.contains(target) || target === drag.target) return;
+    const month = drag.selector === monthSelector;
+    const selection = month ? target.dataset.days.split(' ') : fromKey(target.dataset.key);
+    if (!month && !inYear(selection)) return;
+    clearClickTimer();
+    drag.target = target;
+    drag.moved = true;
+    selectionAnchor = drag.start;
+    if (month) selectMonth(grid, selection, {shiftKey: true});
+    else selectCell(grid, selection, {shiftKey: true});
+  });
+  const finishDrag = event => {
+    if (drag?.id !== event.pointerId) return;
+    suppressClick = drag.moved;
+    drag = null;
+  };
+  window.addEventListener('pointerup', finishDrag);
+  window.addEventListener('pointercancel', finishDrag);
+  window.addEventListener('blur', () => { drag = null; suppressClick = false; });
+  for (const type of ['click', 'dblclick']) {
+    grid.addEventListener(type, event => {
+      if (!suppressClick || !event.detail) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  }
+}
+enableRangeDrag($('calendar'));
+enableRangeDrag($('yearGrid'));
+
 function renderMonth() {
   const calendar = $('calendar');
   $('monthTitle').textContent = `${MONTHS[displayed.getMonth()]} ${displayed.getFullYear()}`;
@@ -650,11 +974,11 @@ function renderMonth() {
     cell.addEventListener('click', event => {
       if (calendarClickTimer) { clearTimeout(calendarClickTimer); calendarClickTimer = null; }
       const outside = date.getMonth() !== m;
-      if (event.detail > 1 || !outside || !inYear(date)) { selectCell(calendar, cell, date); return; }
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.detail > 1 || !outside || !inYear(date)) { selectCell(calendar, date, event); return; }
       // A day of the next or previous month: one click moves there (after the double-click time).
-      calendarClickTimer = setTimeout(() => { calendarClickTimer = null; selectedDate = date; displayed = new Date(date.getFullYear(), date.getMonth(), 1, 12); render(); }, 550);
+      calendarClickTimer = setTimeout(() => { calendarClickTimer = null; selectCell(calendar, date); displayed = new Date(date.getFullYear(), date.getMonth(), 1, 12); render(); }, 550);
     });
-    cell.addEventListener('dblclick', () => { if (calendarClickTimer) { clearTimeout(calendarClickTimer); calendarClickTimer = null; } openDayActions(date); });
+    cell.addEventListener('dblclick', event => { if (calendarClickTimer) { clearTimeout(calendarClickTimer); calendarClickTimer = null; } if (!event.ctrlKey && !event.metaKey && !event.shiftKey) openDayActions(date); });
     cell.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); openDayActions(date); } });
     calendar.append(cell);
   }  fitMonthIndicators();
@@ -668,15 +992,21 @@ function renderYear() {
   for (let day = 1; day <= 31; day++) { const head = document.createElement('div'); head.className = 'year-day-header'; head.textContent = day; grid.append(head); }
   for (const month of SCHOOL_MONTHS) {
     const year = month >= 8 ? startYear : startYear + 1, count = new Date(year, month + 1, 0).getDate();
-    const label = document.createElement('div'); label.className = 'year-month-label'; label.textContent = MONTHS[month]; grid.append(label);
+    const keys = Array.from({length: count}, (_, index) => dateKey(new Date(year, month, index + 1, 12)));
+    const label = document.createElement('button');
+    label.type = 'button'; label.className = 'year-month-label'; label.textContent = MONTHS[month];
+    label.dataset.days = keys.join(' ');
+    label.setAttribute('aria-pressed', String(monthIsSelected(keys)));
+    label.addEventListener('click', event => selectMonth(grid, keys, event));
+    grid.append(label);
     for (let day = 1; day <= 31; day++) {
       const cell = document.createElement('div');
       if (day > count) { cell.className = 'year-day invalid'; cell.setAttribute('aria-disabled', 'true'); grid.append(cell); continue; }
       const date = new Date(year, month, day, 12);
       cell.className = 'year-day';
       decorateDay(cell, date, `${day} ${MONTHS[month]} ${year}`);
-      cell.addEventListener('click', () => { selectCell(grid, cell, date); updateYearSelectedDate(date); });
-      cell.addEventListener('dblclick', () => openDayActions(date));
+      cell.addEventListener('click', event => selectCell(grid, date, event));
+      cell.addEventListener('dblclick', event => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey) openDayActions(date); });
       cell.addEventListener('keydown', event => {
         if (event.key === 'Enter') { event.preventDefault(); openDayActions(date); return; }
         if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
@@ -693,16 +1023,20 @@ function renderYear() {
           next = new Date(nextYear, nextMonth, Math.min(next.getDate(), limit), 12);
         }
         const target = grid.querySelector(`[data-key="${dateKey(next)}"]`);
-        if (target) { selectCell(grid, target, next); updateYearSelectedDate(next); target.focus(); }
+        if (target) { selectCell(grid, next, event); target.focus(); }
       });
       grid.append(cell);
     }
   }
+  fitYearGrid();
+}
+function fitYearGrid() {
+  const grid = $('yearGrid');
   const labelWidth = window.innerWidth <= 720 ? 84 : Math.max(110, Math.min(170, grid.clientWidth * .14)), cellSize = Math.max(28, (grid.clientWidth - labelWidth) / 31);
   grid.style.gridTemplateColumns = `${labelWidth}px repeat(31,minmax(28px,1fr))`;
   grid.style.gridTemplateRows = `calc(34px * var(--scale)) repeat(12, ${cellSize}px)`;
 }
-function render() { if (!context) return; if (currentView === 'year') renderYear(); else renderMonth(); }
+function render() { if (!context) return; renderFilterChips(); if (currentView === 'year') renderYear(); else renderMonth(); renderEventsPane(); }
 function setView(view) {
   currentView = view;
   const annual = view === 'year';
@@ -718,7 +1052,7 @@ function changeDisplayedMonth(delta) {
   if (schoolYearFor(target) !== startYear) return;
   displayed = target;
   const day = Math.min(selectedDate.getDate(), new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate());
-  selectedDate = new Date(target.getFullYear(), target.getMonth(), day, 12);
+  selectCell($('calendar'), new Date(target.getFullYear(), target.getMonth(), day, 12));
   render();
 }
 
@@ -729,15 +1063,16 @@ async function openDayActions(date) {
     await schoolMessage(`Η ${D.format(dateKey(date))} δεν ανήκει στο σχολικό έτος ${context.school.year}. Για άλλο σχολικό έτος, άλλαξε το έτος στο Κεντρικό Μενού.`, {title:'Άλλο σχολικό έτος'});
     return;
   }
-  selectedDate = date; render();
+  selectCell($(currentView === 'year' ? 'yearGrid' : 'calendar'), date); render();
   const key = dateKey(date);
   while (true) {
     // On returning from an entry, refresh the indicators and show the same day's choices again.
-    const has = DAY_SECTIONS.map(section => section.count(key) > 0);
+    const has = DAY_SECTIONS.map(section => section.items(key).length > 0);
     const choice = await schoolChoiceDialog({
       title: longDate(date), className: 'cal-day-actions',
       // Each choice has the icon of its section in the calendar, in the colour of its section (.cal-ind-<tone>).
       choices: DAY_SECTIONS.map(section => ({label: section.label, value: section.key, icon: section.icon})),
+      actions: [{label: 'Κλείσιμο'}],
       ready: ({dialog}) => dialog.querySelectorAll('.school-choice-options button').forEach((button, index) => {
         button.classList.toggle('cal-has-data', has[index]);
         button.classList.add('cal-ind-' + DAY_SECTIONS[index].tone);
@@ -752,7 +1087,7 @@ async function openDayActions(date) {
 async function openSection(section, date) {
   if (!context || busy) return;
   if (!inYear(date)) { await openDayActions(date); return; }
-  selectedDate = date; render();
+  selectCell($(currentView === 'year' ? 'yearGrid' : 'calendar'), date); render();
   await section.open(date);
 }
 
@@ -840,7 +1175,7 @@ function listReorder({list, canDrag, onDrop, onEnd}) {
 
 // ---- Notes editor ----
 // One notes field: its label and its own formatting toolbar (schoolRichText of _ui.js).
-async function editPersonalNotes(date) {
+async function editPersonalNotes(date, initialId) {
   const key = dateKey(date), entry = getEntry(key);
   const original = clone(entry.personalNotes), originalTags = clone(tagRegistry);
   // registry: the registry of tags in this dialog; it reaches the page with «Ενημέρωση» (with the notes).
@@ -922,7 +1257,12 @@ async function editPersonalNotes(date) {
       {label:'Ενημέρωση', accept:true, run: () => { active?.commit(); return {notes, registry}; }},
       {label:'Ακύρωση'}
     ],
-    ready: ({dialog}) => { reorder.ready(dialog); renderNotes(); }
+    ready: ({dialog}) => {
+      reorder.ready(dialog);
+      const initial = notes.find(entry => entry.id === initialId);
+      if (initial) { editingEnabled = true; noteItem(initial, false).item.edit(); }
+      else renderNotes();
+    }
   });
   reorder.dispose();
   if (!result) return;
@@ -984,7 +1324,7 @@ const SCORE_GROUPS = [
 const pointsText = points => points === null ? '' : points > 0 ? '+' + points : String(points);
 const pointsTone = points => points === null ? 'is-pending' : points > 0 ? 'is-positive' : points < 0 ? 'is-negative' : 'is-zero';
 
-async function editBehaviorEvents(date) {
+async function editBehaviorEvents(date, initialId) {
   const key = dateKey(date), original = clone(getEntry(key).behaviorEvents || []), originalTags = clone(tagRegistry);
   // registry: the registry of tags in this dialog, as in the Προσωπικές Σημειώσεις.
   // active: the schoolTaggedText of the open event (also a new event, not yet in the list).
@@ -1226,7 +1566,12 @@ async function editBehaviorEvents(date) {
       }},
       {label: 'Ακύρωση'}
     ],
-    ready: ({dialog}) => { reorder.ready(dialog); renderEvents(); }
+    ready: ({dialog}) => {
+      reorder.ready(dialog);
+      const initial = events.find(entry => entry.id === initialId);
+      if (initial) { editingEnabled = true; eventItem(initial, false).item.edit(); }
+      else renderEvents();
+    }
   });
   reorder.dispose();
   if (!result) return;
@@ -1586,98 +1931,276 @@ async function openMeeting(kind, date) {
 }
 
 // ---- Print ----
-async function printDialog() {
-  if (!context || busy) return;
-  const current = D.format(dateKey(selectedDate)), month = `${String(displayed.getMonth() + 1).padStart(2, '0')}/${displayed.getFullYear()}`;
-  const body = document.createElement('div');
-  body.innerHTML = `<fieldset><legend>Περίοδος</legend><div class="choice-row">${[['day','Ημέρα'],['week','Εβδομάδα'],['month','Μήνας'],['custom','Προσαρμοσμένο']].map(([value, label]) => `<label><input type="radio" name="calPrintPeriod" value="${value}" ${value === 'month' ? 'checked' : ''}> ${label}</label>`).join('')}</div></fieldset><div data-choice="day" hidden><label for="printDay">Ημερομηνία</label><input id="printDay" class="cal-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" value="${current}"></div><div data-choice="week" hidden><label for="printWeekDate">Μία ημέρα της εβδομάδας</label><input id="printWeekDate" class="cal-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" value="${current}"><div class="ui-helper">Θα εκτυπωθεί η εβδομάδα Δευτέρα–Παρασκευή που περιλαμβάνει την ημερομηνία: <span data-role="weekText"></span></div></div><div data-choice="month"><label for="printMonth">Μήνας (MM/YYYY)</label><input id="printMonth" class="cal-date" type="text" inputmode="numeric" placeholder="10/2026" maxlength="7" value="${month}"></div><div data-choice="custom" hidden><label for="rangeFrom">Εύρος ημερομηνιών</label><div class="print-range"><input id="rangeFrom" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" value="${current}" aria-label="Από"><span aria-hidden="true">—</span><input id="rangeTo" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" value="${current}" aria-label="Έως"></div></div><fieldset><legend>Περιεχόμενο</legend><div class="choice-row"><label><input type="checkbox" id="printPersonal"> Προσωπικές σημειώσεις</label><label><input type="checkbox" id="printSchool" checked> Βιβλίο Σχολικής Ζωής</label></div><div class="ui-helper">Η αρχική επιλογή εκτυπώνει μόνο τις εγγραφές του Βιβλίου Σχολικής Ζωής.</div></fieldset>`;
-  const q = selector => body.querySelector(selector);
-  const mode = () => body.querySelector('input[name="calPrintPeriod"]:checked').value;
-  const weekOf = text => { const iso = D.parse(text); if (!iso) return null; const monday = fromKey(iso); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7)); const friday = new Date(monday); friday.setDate(monday.getDate() + 4); return {start: monday, end: friday}; };
-  const updateWeek = () => { const week = weekOf(q('#printWeekDate').value); q('[data-role="weekText"]').textContent = week ? `${D.format(dateKey(week.start))} – ${D.format(dateKey(week.end))}` : '—'; };
-  const update = () => { body.querySelectorAll('[data-choice]').forEach(element => { element.hidden = element.dataset.choice !== mode(); }); updateWeek(); };
-  body.querySelectorAll('input[name="calPrintPeriod"]').forEach(input => input.addEventListener('change', update));
-  q('#printWeekDate').addEventListener('input', updateWeek);
-  const dateOf = (input, label) => { const iso = D.parse(input.value); if (!iso) { input.focus(); throw Error(`Γράψε ${label} ως dd/mm/yyyy.`); } return fromKey(iso); };
-  const range = () => {
-    if (!q('#printSchool').checked && !q('#printPersonal').checked) throw Error('Επίλεξε τουλάχιστον ένα είδος περιεχομένου.');
-    const which = mode();
-    let start, end;
-    if (which === 'day') start = end = dateOf(q('#printDay'), 'την ημερομηνία');
-    else if (which === 'week') { const week = weekOf(q('#printWeekDate').value); if (!week) { q('#printWeekDate').focus(); throw Error('Γράψε μία ημέρα της εβδομάδας ως dd/mm/yyyy.'); } ({start, end} = week); }
-    else if (which === 'month') {
-      const match = q('#printMonth').value.trim().match(/^(0?[1-9]|1[0-2])\/(\d{4})$/);
-      if (!match) { q('#printMonth').focus(); throw Error('Γράψε τον μήνα ως MM/YYYY, π.χ. 10/2026.'); }
-      start = new Date(Number(match[2]), Number(match[1]) - 1, 1, 12); end = new Date(Number(match[2]), Number(match[1]), 0, 12);
-    } else {
-      start = dateOf(q('#rangeFrom'), 'την ημερομηνία «Από»'); end = dateOf(q('#rangeTo'), 'την ημερομηνία «Έως»');
-      if (start > end) throw Error('Η ημερομηνία «Από» πρέπει να προηγείται της ημερομηνίας «Έως».');
-    }
-    return {start, end, school: q('#printSchool').checked, personal: q('#printPersonal').checked};
-  };
-  const options = await schoolChoiceDialog({
-    title: 'Επιλογές εκτύπωσης', content: body, className: 'cal-print-dialog',
-    actions: [{label: 'Ακύρωση'}, {label: 'Προεπισκόπηση / Εκτύπωση', accept: true, run: range}],
-    ready: ({dialog}) => { clearErrorOnInput(dialog); update(); }
-  });
-  if (options) preparePrint(options);
-}
-function paginatePrint(out) {
-  const items = [...out.querySelectorAll(':scope > .print-item')];
-  if (!items.length) return;
-  const oldStyle = out.getAttribute('style');
-  Object.assign(out.style, {position:'fixed', left:'-200vw', top:'0', width:'174mm', visibility:'hidden', display:'block'});
-  out.replaceChildren();
-  const pages = [];
-  let body = null;
-  const newPage = () => { const page = document.createElement('section'); page.className = 'print-page'; body = document.createElement('div'); body.className = 'print-page-body'; page.append(body); out.append(page); pages.push(page); };
-  newPage();
-  for (const item of items) {
-    item.style.marginBottom = '14px'; body.append(item);
-    if (body.children.length > 1 && body.scrollHeight > body.clientHeight) { body.removeChild(item); newPage(); body.append(item); }
-  }
-  pages.forEach((page, index) => { const footer = document.createElement('div'); footer.className = 'print-page-footer'; footer.textContent = `${index + 1}/${pages.length}`; page.append(footer); });
-  if (oldStyle === null) out.removeAttribute('style'); else out.setAttribute('style', oldStyle);
-}
-function preparePrint({start, end, school, personal}) {
+function printEvents() {
+  if (!context || busy || document.body.classList.contains('printing')) return;
   const out = $('printRoot');
-  out.replaceChildren(); out.hidden = false;
-  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-    const entry = getEntry(dateKey(d)), p = personal ? entry.personalNotes : [], s = school ? entry.schoolLifeBook.html : '', hasP = hasPersonal(p), hasS = hasHtml(s);
-    if (!hasP && !hasS) continue;
-    const item = document.createElement('article'); item.className = 'print-item';
-    const dateLine = document.createElement('div'); dateLine.className = 'print-date'; dateLine.textContent = `${weekdayName(d)} ${D.format(dateKey(d))}`;
-    const headingRow = label => { const row = document.createElement('div'); row.className = 'print-heading-row single-content-heading'; const title = document.createElement('div'); title.className = 'print-heading-label'; title.textContent = label; row.append(title, dateLine); return row; };
-    const notes = () => { const div = document.createElement('div'); div.className = 'print-body'; p.forEach((note, index) => { const section = document.createElement('div'); section.innerHTML = sanitizeHtml(note.html); if (index) section.style.marginTop = '10px'; div.append(section); }); return div; };
-    if (school && hasS) {
-      const panel = document.createElement('div'); panel.className = 'school-panel print-first single-content-panel' + (personal ? ' combined-school-panel' : '');
-      panel.append(headingRow('Βιβλίο Σχολικής Ζωής'));
-      const div = document.createElement('div'); div.className = 'print-body school-entry-body'; div.innerHTML = sanitizeHtml(s); panel.append(div);
-      if (personal && hasP) {
-        const before = document.createElement('div'); before.className = 'notes-divider before-notes';
-        const heading = document.createElement('div'); heading.className = 'print-label notes-after-school'; heading.textContent = 'Προσωπικές σημειώσεις';
-        const after = document.createElement('div'); after.className = 'notes-divider';
-        panel.append(before, heading, after, notes());
-      }
-      item.append(panel);
-    } else {
-      const panel = document.createElement('div'); panel.className = 'school-panel print-first single-content-panel';
-      panel.append(headingRow('Προσωπικές σημειώσεις'), notes()); item.append(panel);
-    }
-    out.append(item);
-  }
-  if (!out.children.length) { const empty = document.createElement('p'); empty.textContent = 'Δεν υπάρχουν καταχωρίσεις για τις επιλεγμένες ημερομηνίες και το επιλεγμένο περιεχόμενο.'; out.append(empty); }
-  paginatePrint(out);
+  out.replaceChildren(buildEventsList({expanded: true}));
+  out.hidden = false;
   document.body.classList.add('printing');
-  requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+  window.print();
 }
-window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); $('printRoot').replaceChildren(); $('printRoot').hidden = true; });
+window.addEventListener('afterprint', () => {
+  document.body.classList.remove('printing');
+  const out = $('printRoot');
+  out.hidden = true;
+  out.replaceChildren();
+});
+
+// ---- Events pane ----
+const eventsPane = $('calendarEvents'), eventsList = $('eventsList'), eventsResize = $('eventsResize');
+const eventsWidthKey = 'school-calendar:events-width';
+const eventsOpenKey = 'school-calendar:events-open';
+let eventsInitiallyOpen = false;
+const eventsMinWidth = 240, eventsMaxWidth = 760;
+let eventsWidth = 340;
+try {
+  eventsInitiallyOpen = localStorage.getItem(eventsOpenKey) === 'true';
+  const savedWidth = Number(localStorage.getItem(eventsWidthKey));
+  if (savedWidth >= eventsMinWidth && savedWidth <= eventsMaxWidth) eventsWidth = savedWidth;
+} catch {}
+const eventPreviewObserver = new ResizeObserver(entries => {
+  for (const {target} of entries) {
+    if (!target.hidden) {
+      const button = target.closest('.cal-event-summary').querySelector('.cal-event-expand');
+      button.hidden = target.dataset.truncated !== 'true' && target.scrollHeight <= target.clientHeight;
+    }
+  }
+});
+function eventContent(html) {
+  const template = document.createElement('template');
+  template.innerHTML = sanitizeHtml(html);
+  const content = document.createDocumentFragment();
+  const makeLine = () => document.createElement('p');
+  const inlineSources = new WeakMap();
+  function appendLines(source, target) {
+    let line = makeLine();
+    const finishLine = () => {
+      if (line.textContent.trim()) target.append(line);
+      else if (!target.lastElementChild?.classList.contains('cal-event-blank')) {
+        line.replaceChildren(document.createElement('br'));
+        line.className = 'cal-event-blank';
+        target.append(line);
+      }
+      line = makeLine();
+    };
+    const visit = (node, ancestors = []) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        let parent = line;
+        for (const original of ancestors) {
+          let wrapper = parent.lastChild;
+          if (inlineSources.get(wrapper) !== original) {
+            wrapper = original.cloneNode(false);
+            inlineSources.set(wrapper, original);
+            parent.append(wrapper);
+          }
+          parent = wrapper;
+        }
+        parent.append(node.nodeValue);
+      } else if (node.tagName === 'BR') finishLine();
+      else if (node.matches?.('ul,ol')) {
+        if (line.textContent.trim()) finishLine();
+        const list = node.cloneNode(false);
+        for (const child of node.children) {
+          if (child.tagName !== 'LI') continue;
+          const item = child.cloneNode(false);
+          appendLines(child, item);
+          if (item.childElementCount) list.append(item);
+        }
+        if (list.childElementCount) target.append(list);
+      } else if (node.matches?.('div,p')) {
+        if (line.textContent.trim()) finishLine();
+        if (!node.textContent.trim() && !node.querySelector('ul,ol')) { finishLine(); return; }
+        for (const child of node.childNodes) visit(child, ancestors);
+        if (line.textContent.trim()) finishLine();
+      } else {
+        const wrappers = node.nodeType === Node.ELEMENT_NODE ? [...ancestors, node] : ancestors;
+        for (const child of node.childNodes) visit(child, wrappers);
+      }
+    };
+    for (const child of source.childNodes) visit(child);
+    if (line.textContent.trim()) finishLine();
+  }
+  appendLines(template.content, content);
+  return content;
+}
+function eventPreview(content, limit) {
+  let remaining = limit;
+  let truncated = false;
+  const preview = content.cloneNode(false);
+  let lastText = null;
+  function copyChildren(source, target) {
+    for (const child of source.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const characters = Array.from(child.nodeValue);
+        if (characters.length > remaining) truncated = true;
+        if (remaining > 0) {
+          lastText = document.createTextNode(characters.slice(0, remaining).join(''));
+          target.append(lastText);
+        }
+        remaining = Math.max(0, remaining - characters.length);
+      } else {
+        const copy = child.cloneNode(false);
+        copyChildren(child, copy);
+        if (copy.hasChildNodes() || (!truncated && child.tagName === 'BR')) target.append(copy);
+      }
+      if (truncated) break;
+    }
+  }
+  copyChildren(content, preview);
+  if (truncated && lastText) lastText.nodeValue = lastText.nodeValue.trimEnd() + '...';
+  return {preview, truncated};
+}
+function eventAction(icon, label) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'ui-icon-button';
+  button.title = label; button.setAttribute('aria-label', label);
+  button.innerHTML = schoolIcon(icon);
+  return button;
+}
+function eventSummary(section, item, date, expanded) {
+  const row = document.createElement('article'); row.className = 'cal-event-summary';
+  const category = document.createElement('span'); category.className = 'cal-event-category cal-ind-' + section.tone;
+  category.innerHTML = schoolIcon(section.icon); category.title = section.label;
+  category.setAttribute('role', 'img'); category.setAttribute('aria-label', section.label);
+  const content = eventContent(item.html);
+  const firstParagraph = content.querySelector('p:not(.cal-event-blank)');
+  const title = firstParagraph && Array.from(firstParagraph.textContent.trim().replace(/\s+/g, ' ')).length < 60;
+  if (title) firstParagraph.classList.add('cal-event-title');
+  const body = document.createElement('div'); body.className = 'cal-event-text';
+  if (!title) {
+    const heading = document.createElement('strong');
+    heading.textContent = section.label;
+    body.append(heading, document.createElement('br'));
+  }
+  row.append(category, body);
+  const full = document.createElement('div'); full.className = 'cal-event-full';
+  if (expanded) {
+    full.append(content);
+    body.append(full);
+    return row;
+  }
+  const {preview: excerpt, truncated} = eventPreview(content, 70);
+  const preview = document.createElement('div'); preview.className = 'cal-event-preview';
+  preview.dataset.truncated = String(truncated);
+  preview.append(excerpt);
+  full.hidden = true;
+  full.append(content);
+  body.append(preview, full);
+  const actions = document.createElement('div'); actions.className = 'cal-event-actions';
+  const edit = eventAction('edit', 'Επεξεργασία καταχώρισης');
+  edit.addEventListener('click', () => { if (!busy) section.open(date, item.id); });
+  const expand = eventAction('chevron-down', 'Ανάπτυξη κειμένου');
+  expand.classList.add('cal-event-expand'); expand.hidden = !truncated;
+  expand.setAttribute('aria-expanded', 'false');
+  expand.addEventListener('click', () => {
+    const expanded = full.hidden;
+    full.hidden = !expanded; preview.hidden = expanded;
+    expand.setAttribute('aria-expanded', String(expanded));
+    expand.title = expanded ? 'Σύμπτυξη κειμένου' : 'Ανάπτυξη κειμένου';
+    expand.setAttribute('aria-label', expand.title);
+  });
+  row.addEventListener('click', event => {
+    if (!expand.hidden && !event.target.closest('button') && !window.getSelection()?.toString()) expand.click();
+  });
+  actions.append(edit, expand);
+  row.append(actions);
+  eventPreviewObserver.observe(preview);
+  return row;
+}
+function buildEventsList({expanded = false} = {}) {
+  const keys = selectedKeys ?? new Set([dateKey(selectedDate)]);
+  const fragment = document.createDocumentFragment();
+  for (const key of [...keys].sort()) {
+    const date = fromKey(key);
+    if (!inYear(date)) continue;
+    const sections = matchingSections(key);
+    if (!sections.length) continue;
+    const group = document.createElement('section');
+    const label = document.createElement('h3'); label.className = 'cal-events-date'; label.textContent = longDate(date);
+    group.append(label);
+    for (const {section, items} of sections) {
+      for (const item of items) group.append(eventSummary(section, item, date, expanded));
+    }
+    fragment.append(group);
+  }
+  if (!fragment.childElementCount) {
+    const empty = document.createElement('p');
+    empty.textContent = keys.size ? 'Δεν υπάρχουν γεγονότα για την επιλογή.' : 'Επίλεξε ημέρες στο ημερολόγιο.';
+    fragment.append(empty);
+  }
+  return fragment;
+}
+function renderEventsPane() {
+  if (eventsPane.hidden) return;
+  eventPreviewObserver.disconnect();
+  eventsList.replaceChildren(buildEventsList());
+}
+function fitEventsLayout() {
+  const bounds = eventsPane.getBoundingClientRect();
+  const stacked = window.matchMedia('(max-width:650px)').matches;
+  $('zoomBar').style.setProperty('--events-zoom-offset', (stacked ? 18 : window.innerWidth - bounds.left + 18) + 'px');
+  $('zoomBar').style.setProperty('--events-pane-height', bounds.height + 'px');
+  if (currentView === 'year') fitYearGrid(); else fitMonthIndicators();
+}
+function setEventsWidth(width, save = false) {
+  eventsWidth = Math.max(eventsMinWidth, Math.min(eventsMaxWidth, Math.round(width)));
+  $('calendarWorkspace').style.setProperty('--events-width', eventsWidth + 'px');
+  eventsResize.setAttribute('aria-valuemin', String(eventsMinWidth));
+  eventsResize.setAttribute('aria-valuemax', String(eventsMaxWidth));
+  eventsResize.setAttribute('aria-valuenow', String(eventsWidth));
+  if (save) {
+    try { localStorage.setItem(eventsWidthKey, String(eventsWidth)); } catch {}
+  }
+  if (!eventsPane.hidden) fitEventsLayout();
+}
+setEventsWidth(eventsWidth);
+function toggleEvents(open, save = true) {
+  if (save) {
+    try { localStorage.setItem(eventsOpenKey, String(open)); } catch {}
+  }
+  eventsPane.hidden = eventsResize.hidden = !open;
+  $('eventsToggle').setAttribute('aria-expanded', String(open));
+  if (open) renderEventsPane();
+  else eventPreviewObserver.disconnect();
+  fitEventsLayout();
+}
+$('eventsToggle').addEventListener('click', () => toggleEvents(eventsPane.hidden));
+$('eventsClose').addEventListener('click', () => { toggleEvents(false); $('eventsToggle').focus(); });
+let resize = null;
+eventsResize.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || resize) return;
+  resize = {id:event.pointerId, x:event.clientX, width:eventsPane.getBoundingClientRect().width, changed:false};
+  eventsResize.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+eventsResize.addEventListener('pointermove', event => {
+  if (event.pointerId !== resize?.id) return;
+  if (!resize.changed && event.clientX === resize.x) return;
+  resize.changed = true;
+  const maximum = Math.max(eventsMinWidth, $('calendarWorkspace').clientWidth / 2);
+  setEventsWidth(Math.min(maximum, resize.width + resize.x - event.clientX));
+});
+const finishEventsResize = event => {
+  if (event.pointerId !== resize?.id) return;
+  const {changed} = resize;
+  resize = null;
+  if (changed) setEventsWidth(eventsWidth, true);
+};
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  eventsResize.addEventListener(type, finishEventsResize);
+}
+eventsResize.addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  const width = eventsPane.getBoundingClientRect().width;
+  setEventsWidth(Math.min($('calendarWorkspace').clientWidth / 2, width + (event.key === 'ArrowLeft' ? 16 : -16)), true);
+});
 
 // ---- Controls ----
 $('save').addEventListener('click', save);
 $('undo').addEventListener('click', undoAll);
 $('tags').addEventListener('click', manageTags);
-$('print').addEventListener('click', printDialog);
+$('print').addEventListener('click', printEvents);
 $('prevMonth').addEventListener('click', () => changeDisplayedMonth(-1));
 $('nextMonth').addEventListener('click', () => changeDisplayedMonth(1));
 $('monthViewBtn').addEventListener('click', () => setView('month'));
@@ -1685,7 +2208,8 @@ $('yearViewBtn').addEventListener('click', () => setView('year'));
 $('zoomLabel').addEventListener('click', () => applyZoom(100));
 $('zoomOut').addEventListener('click', () => applyZoom(zoom - zoomLimits.step));
 $('zoomIn').addEventListener('click', () => applyZoom(zoom + zoomLimits.step));
-window.addEventListener('resize', () => { if (!context) return; if (currentView === 'year') renderYear(); else fitMonthIndicators(); });
+window.addEventListener('resize', () => { if (!context) return; fitEventsLayout(); });
+new ResizeObserver(() => { if (!eventsPane.hidden) fitEventsLayout(); }).observe(eventsPane);
 buttons();
 post({type:'school-calendar:ready'});
 post({type:'school-timetables:ready'});
