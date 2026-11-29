@@ -76,7 +76,6 @@
 #calendar,#yearGrid{user-select:none}
 :is(.day,.year-day).selected-day{background-color:color-mix(in srgb,var(--cal-selected) 14%,var(--school-ui-surface))}
 :is(.day,.year-day).selected-day{box-shadow:inset 0 0 0 2px var(--cal-selected)}
-:is(.day,.year-day).selected-day.active-day{z-index:1;box-shadow:inset 0 0 0 2px var(--cal-selected),0 0 8px rgb(28 30 33 / 55%)}
 
 /* Indicators of the sections of a day (DAY_SECTIONS), each at the fixed place of its section in a grid at the bottom
    of the cell (the first row of the sections is the bottom row): in the month, chips with icon and count; in the
@@ -817,7 +816,6 @@ function decorateSelection(cell) {
   const active = cell.dataset.key === dateKey(selectedDate);
   const selected = selectedKeys ? selectedKeys.has(cell.dataset.key) : active;
   cell.classList.toggle('selected-day', selected);
-  cell.classList.toggle('active-day', active);
   cell.setAttribute('aria-selected', String(selected));
 }
 function selectRange(start, end) {
