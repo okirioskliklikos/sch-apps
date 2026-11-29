@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Σχολικό Ημερολόγιο v1.38</title>
+<title>Σχολικό Ημερολόγιο v1.39</title>
 <link rel="stylesheet" href="_ui.css">
 <link rel="stylesheet" href="_subapp.css">
 <style>
@@ -73,6 +73,8 @@
 .day-number{font-weight:700;font-size:calc(15px * var(--scale));position:absolute;left:calc(8px * var(--scale));top:calc(7px * var(--scale))}
 :is(.day,.year-day):hover{box-shadow:inset 0 0 0 2px var(--cal-hover)}
 :is(.day,.year-day):focus{outline:2px solid var(--cal-selected);outline-offset:-2px}
+#calendar,#yearGrid{user-select:none}
+:is(.day,.year-day).selected-day:not(.active-day){background-color:color-mix(in srgb,var(--cal-selected) 14%,var(--school-ui-surface))}
 :is(.day,.year-day).selected-day{box-shadow:inset 0 0 0 2px var(--cal-selected)}
 
 /* Indicators of the sections of a day (DAY_SECTIONS), each at the fixed place of its section in a grid at the bottom
@@ -316,7 +318,7 @@
 </head>
 <body>
 <header class="page-head">
-  <div class="toolbar-brand"><h1><button class="brand-menu" type="button" title="Άνοιγμα κεντρικού μενού" aria-label="Σχολικό Ημερολόγιο — άνοιγμα κεντρικού μενού"><span class="app-mark" data-app-icon="calendar" aria-hidden="true"></span><span class="brand-text"><span>Σχολικό Ημερολόγιο</span><span class="small version">v1.38</span></span></button></h1></div>
+  <div class="toolbar-brand"><h1><button class="brand-menu" type="button" title="Άνοιγμα κεντρικού μενού" aria-label="Σχολικό Ημερολόγιο — άνοιγμα κεντρικού μενού"><span class="app-mark" data-app-icon="calendar" aria-hidden="true"></span><span class="brand-text"><span>Σχολικό Ημερολόγιο</span><span class="small version">v1.39</span></span></button></h1></div>
   <button id="save" class="save-main" type="button" disabled>Αποθήκευση</button>
   <button id="undo" type="button" disabled>Αναίρεση Όλων</button>
   <button id="tags" type="button" disabled>Ετικέτες…</button>
@@ -346,9 +348,9 @@
       <button class="monthnav ui-icon-button" id="nextMonth" type="button" aria-label="Επόμενος μήνας" title="Επόμενος μήνας" data-school-icon="chevron-right"></button>
     </div>
     <div class="yearbar" id="yearBar"><h2 id="yearTitle">—</h2></div>
-    <section class="calendar-wrap" id="monthWrap" aria-label="Ημερολόγιο μήνα" hidden><div class="calendar" id="calendar" role="grid"></div></section>
+    <section class="calendar-wrap" id="monthWrap" aria-label="Ημερολόγιο μήνα" hidden><div class="calendar" id="calendar" role="grid" aria-multiselectable="true"></div></section>
     <section class="calendar-wrap" id="yearWrap" aria-label="Ημερολόγιο σχολικού έτους">
-      <div class="year-grid" id="yearGrid" role="grid"></div>
+      <div class="year-grid" id="yearGrid" role="grid" aria-multiselectable="true"></div>
       <div class="year-selected-date" id="yearSelectedDate" aria-live="polite"></div>
     </section>
   </div>
@@ -396,6 +398,7 @@ let cal = emptyCalendar(), savedJson = calendarJson(cal), dirty = false, busy = 
 let tagRegistry = emptyTags(), savedTagsJson = calendarJson(tagRegistry);
 let startYear = 0, currentView = 'year', calendarClickTimer = null;
 let displayed = new Date(), selectedDate = new Date();
+let selectionAnchor = null, selectedKeys = null;
 const filterTypes = new Set();
 let filterTags = [];
 let zoom = 100, zoomLimits = {min:70, max:150, step:10};
@@ -582,7 +585,9 @@ function receiveContext(next) {
     filterTags = [];
   }
   context = next;
-  startYear = Number(String(next.school.year).slice(0, 4));
+  const nextYear = Number(String(next.school.year).slice(0, 4));
+  if (nextYear !== startYear) { selectedKeys = null; selectionAnchor = null; }
+  startYear = nextYear;
   cal = normalizeCalendar(next.calendar);
   savedJson = calendarJson(cal);
   tagRegistry = normalizeTags(next.tags);
@@ -794,7 +799,7 @@ function decorateDay(cell, date, label) {
   cell.dataset.key = key; cell.tabIndex = 0; cell.setAttribute('role', 'gridcell');
   cell.setAttribute('aria-label', label + sections.map(({section, count, absent}) => ` — ${section.aria}${section.number ? ` (${count})` : ''}${absent ? ' (απών)' : ''}`).join(''));
   if (sections.length) cell.append(dayIndicators(date, sections));
-  if (key === dateKey(selectedDate)) cell.classList.add('selected-day');
+  decorateSelection(cell);
 }
 // A month cell keeps its height: when its chips would reach the day number (narrow window, small zoom), it shows
 // the dots of the school year instead.
@@ -807,11 +812,89 @@ function fitMonthIndicators() {
     if (narrow || box.offsetTop < number.offsetTop + number.offsetHeight + 2) cell.classList.add('cal-compact');
   }
 }
-function selectCell(container, cell, date) {
-  selectedDate = date;
-  container.querySelectorAll('.selected-day').forEach(item => item.classList.remove('selected-day'));
-  cell.classList.add('selected-day');
+function decorateSelection(cell) {
+  const active = cell.dataset.key === dateKey(selectedDate);
+  const selected = selectedKeys ? selectedKeys.has(cell.dataset.key) : active;
+  cell.classList.toggle('selected-day', selected);
+  cell.classList.toggle('active-day', active);
+  cell.setAttribute('aria-selected', String(selected));
 }
+function selectRange(start, end) {
+  selectedKeys = new Set();
+  const first = start < end ? start : end;
+  const last = start < end ? end : start;
+  for (const day = new Date(first); day <= last; day.setDate(day.getDate() + 1)) {
+    selectedKeys.add(dateKey(day));
+  }
+}
+function selectCell(container, date, event = {}) {
+  const key = dateKey(date);
+  if (event.shiftKey && inYear(date)) {
+    selectionAnchor ||= inYear(selectedDate) ? selectedDate : date;
+    selectRange(selectionAnchor, date);
+  } else if ((event.ctrlKey || event.metaKey) && inYear(date)) {
+    selectedKeys ||= new Set(inYear(selectedDate) ? [dateKey(selectedDate)] : []);
+    if (selectedKeys.has(key)) selectedKeys.delete(key);
+    else selectedKeys.add(key);
+    selectionAnchor = date;
+  } else {
+    selectedKeys = null;
+    selectionAnchor = inYear(date) ? date : null;
+  }
+  selectedDate = date;
+  container.querySelectorAll('[data-key]').forEach(decorateSelection);
+  if (container.id === 'yearGrid') updateYearSelectedDate();
+}
+
+function enableRangeDrag(grid) {
+  let drag = null, suppressClick = false;
+  const cellAt = target => target?.closest('[data-key]');
+  const clearClickTimer = () => {
+    clearTimeout(calendarClickTimer);
+    calendarClickTimer = null;
+  };
+  grid.addEventListener('pointerdown', event => {
+    suppressClick = false;
+    if (event.pointerType !== 'mouse' || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest('button')) return;
+    const cell = cellAt(event.target);
+    if (!cell) return;
+    const start = fromKey(cell.dataset.key);
+    if (!inYear(start)) return;
+    drag = {id: event.pointerId, start, key: cell.dataset.key, moved: false};
+  });
+  window.addEventListener('pointermove', event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!(event.buttons & 1)) { drag = null; return; }
+    const cell = cellAt(document.elementFromPoint(event.clientX, event.clientY));
+    if (!cell || !grid.contains(cell) || cell.dataset.key === drag.key) return;
+    const date = fromKey(cell.dataset.key);
+    if (!inYear(date)) return;
+    clearClickTimer();
+    drag.key = cell.dataset.key;
+    drag.moved = true;
+    selectionAnchor = drag.start;
+    selectCell(grid, date, {shiftKey: true});
+  });
+  const finishDrag = event => {
+    if (drag?.id !== event.pointerId) return;
+    suppressClick = drag.moved;
+    drag = null;
+  };
+  window.addEventListener('pointerup', finishDrag);
+  window.addEventListener('pointercancel', finishDrag);
+  window.addEventListener('blur', () => { drag = null; suppressClick = false; });
+  for (const type of ['click', 'dblclick']) {
+    grid.addEventListener(type, event => {
+      if (!suppressClick || !event.detail) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  }
+}
+enableRangeDrag($('calendar'));
+enableRangeDrag($('yearGrid'));
+
 function renderMonth() {
   const calendar = $('calendar');
   $('monthTitle').textContent = `${MONTHS[displayed.getMonth()]} ${displayed.getFullYear()}`;
@@ -831,11 +914,11 @@ function renderMonth() {
     cell.addEventListener('click', event => {
       if (calendarClickTimer) { clearTimeout(calendarClickTimer); calendarClickTimer = null; }
       const outside = date.getMonth() !== m;
-      if (event.detail > 1 || !outside || !inYear(date)) { selectCell(calendar, cell, date); return; }
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.detail > 1 || !outside || !inYear(date)) { selectCell(calendar, date, event); return; }
       // A day of the next or previous month: one click moves there (after the double-click time).
-      calendarClickTimer = setTimeout(() => { calendarClickTimer = null; selectedDate = date; displayed = new Date(date.getFullYear(), date.getMonth(), 1, 12); render(); }, 550);
+      calendarClickTimer = setTimeout(() => { calendarClickTimer = null; selectCell(calendar, date); displayed = new Date(date.getFullYear(), date.getMonth(), 1, 12); render(); }, 550);
     });
-    cell.addEventListener('dblclick', () => { if (calendarClickTimer) { clearTimeout(calendarClickTimer); calendarClickTimer = null; } openDayActions(date); });
+    cell.addEventListener('dblclick', event => { if (calendarClickTimer) { clearTimeout(calendarClickTimer); calendarClickTimer = null; } if (!event.ctrlKey && !event.metaKey && !event.shiftKey) openDayActions(date); });
     cell.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); openDayActions(date); } });
     calendar.append(cell);
   }  fitMonthIndicators();
@@ -856,8 +939,8 @@ function renderYear() {
       const date = new Date(year, month, day, 12);
       cell.className = 'year-day';
       decorateDay(cell, date, `${day} ${MONTHS[month]} ${year}`);
-      cell.addEventListener('click', () => { selectCell(grid, cell, date); updateYearSelectedDate(date); });
-      cell.addEventListener('dblclick', () => openDayActions(date));
+      cell.addEventListener('click', event => selectCell(grid, date, event));
+      cell.addEventListener('dblclick', event => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey) openDayActions(date); });
       cell.addEventListener('keydown', event => {
         if (event.key === 'Enter') { event.preventDefault(); openDayActions(date); return; }
         if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
@@ -874,7 +957,7 @@ function renderYear() {
           next = new Date(nextYear, nextMonth, Math.min(next.getDate(), limit), 12);
         }
         const target = grid.querySelector(`[data-key="${dateKey(next)}"]`);
-        if (target) { selectCell(grid, target, next); updateYearSelectedDate(next); target.focus(); }
+        if (target) { selectCell(grid, next, event); target.focus(); }
       });
       grid.append(cell);
     }
@@ -899,7 +982,7 @@ function changeDisplayedMonth(delta) {
   if (schoolYearFor(target) !== startYear) return;
   displayed = target;
   const day = Math.min(selectedDate.getDate(), new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate());
-  selectedDate = new Date(target.getFullYear(), target.getMonth(), day, 12);
+  selectCell($('calendar'), new Date(target.getFullYear(), target.getMonth(), day, 12));
   render();
 }
 
@@ -910,7 +993,7 @@ async function openDayActions(date) {
     await schoolMessage(`Η ${D.format(dateKey(date))} δεν ανήκει στο σχολικό έτος ${context.school.year}. Για άλλο σχολικό έτος, άλλαξε το έτος στο Κεντρικό Μενού.`, {title:'Άλλο σχολικό έτος'});
     return;
   }
-  selectedDate = date; render();
+  selectCell($(currentView === 'year' ? 'yearGrid' : 'calendar'), date); render();
   const key = dateKey(date);
   while (true) {
     // On returning from an entry, refresh the indicators and show the same day's choices again.
@@ -934,7 +1017,7 @@ async function openDayActions(date) {
 async function openSection(section, date) {
   if (!context || busy) return;
   if (!inYear(date)) { await openDayActions(date); return; }
-  selectedDate = date; render();
+  selectCell($(currentView === 'year' ? 'yearGrid' : 'calendar'), date); render();
   await section.open(date);
 }
 
