@@ -512,7 +512,7 @@ const DAY_SECTIONS = [
     items: key => hasBook(getEntry(key).schoolLifeBook) ? [getEntry(key).schoolLifeBook] : [], open: date => editDay(date, 'schoolLifeBook')},
   {key:'behaviorEvents', label:'Ποινές / Επιβραβεύσεις', aria:'ποινές / επιβραβεύσεις', tone:'behavior', icon:'scale', slot:[3, 1], number:true,
     items: key => getEntry(key).behaviorEvents.map(eventFilterItem), open: (date, id) => editBehaviorEvents(date, id)},
-  {key:'ped', label:'Παιδαγωγική Συνάντηση', aria:'παιδαγωγική συνάντηση', tone:'ped', icon:'meeting', slot:[1, 2], number:false,
+  {key:'ped', label:'Παιδαγωγική Συνάντηση', aria:'παιδαγωγική συνάντηση', tone:'ped', icon:'talk', slot:[1, 2], number:false,
     items: key => cal.pedagogicMeetings[key] ? [meetingFilterItem(cal.pedagogicMeetings[key])] : [], open: date => openMeeting('ped', date)},
   {key:'ssd', label:'Συνεδρίαση Συλλόγου Διδασκόντων', aria:'συνεδρίαση Συλλόγου Διδασκόντων', tone:'ssd', icon:'meeting', slot:[2, 2], number:false,
     items: key => cal.ssdMeetings[key] ? [meetingFilterItem(cal.ssdMeetings[key])] : [], open: date => openMeeting('ssd', date)}
