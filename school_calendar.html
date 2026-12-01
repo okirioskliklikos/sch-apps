@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Σχολικό Ημερολόγιο v1.43</title>
+<title>Σχολικό Ημερολόγιο v1.44</title>
 <link rel="stylesheet" href="_ui.css">
 <link rel="stylesheet" href="_subapp.css">
 <style>
@@ -35,6 +35,9 @@
 .cal-workspace{display:flex;flex:1;min-height:0;min-width:0;--events-width:340px}
 .cal-workspace .cal-app{min-width:0}
 .cal-events-pane{flex:0 0 min(var(--events-width),50%);box-sizing:border-box;padding:8px 12px 12px;background:var(--school-ui-surface)}
+/* The pane is an <aside> but not the sidebar of a sub-application (_subapp.css): it takes the height of the
+   workspace, without the sticky position, the fixed height and the right border of the sidebar. */
+aside.cal-events-pane{position:static;height:auto;align-self:stretch;border-right:0;z-index:auto}
 .cal-events-pane[hidden],.cal-events-resize[hidden]{display:none}
 .cal-events-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .cal-events-head h2{font-size:18px;margin:0}
@@ -63,13 +66,13 @@
 .cal-events-resize{flex:0 0 10px;display:grid;place-items:center;cursor:col-resize;touch-action:none}
 @media(min-width:651px){
   .cal-events-pane,.cal-events-resize{margin-block-start:-20px}
-  .cal-events-pane{margin-inline-end:-20px}
+  .cal-events-pane{margin-inline-end:-20px;margin-block-end:-20px}
 }
 .cal-events-resize::after{content:'';width:3px;height:30px;border-radius:3px;background:var(--cal-line)}
 .cal-events-resize:is(:hover,:focus-visible)::after{background:var(--cal-selected)}
 @media(max-width:650px){
   .cal-workspace{flex-direction:column;--subapp-stacked:1}
-  .cal-events-pane{flex:0 1 auto;max-height:42%}
+  .cal-events-pane{flex:0 1 auto;padding-bottom:calc(12px + var(--school-ui-control-height) + 24px)}
   .cal-events-resize{display:none}
 }
 .cal-toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex:none}
@@ -153,7 +156,6 @@
 /* Zoom: the shared .ui-zoom of _ui.css; here only its place. */
 .zoom{position:fixed;right:18px;bottom:12px;z-index:20}
 body:has(#calendarEvents:not([hidden])) .zoom{right:var(--events-zoom-offset,18px)}
-@media(max-width:650px){body:has(#calendarEvents:not([hidden])) .zoom{bottom:calc(var(--events-pane-height,0px) + 18px)}}
 
 @media(max-width:720px){
   .calendar{grid-template-rows:calc(30px * var(--scale));grid-auto-rows:minmax(calc(74px * var(--scale)),auto)}
@@ -323,11 +325,11 @@ body:has(#calendarEvents:not([hidden])) .zoom{right:var(--events-zoom-offset,18p
 </head>
 <body>
 <header class="page-head">
-  <div class="toolbar-brand"><h1><button class="brand-menu" type="button" title="Άνοιγμα κεντρικού μενού" aria-label="Σχολικό Ημερολόγιο — άνοιγμα κεντρικού μενού"><span class="app-mark" data-app-icon="calendar" aria-hidden="true"></span><span class="brand-text"><span>Σχολικό Ημερολόγιο</span><span class="small version">v1.43</span></span></button></h1></div>
+  <div class="toolbar-brand"><h1><button class="brand-menu" type="button" title="Άνοιγμα κεντρικού μενού" aria-label="Σχολικό Ημερολόγιο — άνοιγμα κεντρικού μενού"><span class="app-mark" data-app-icon="calendar" aria-hidden="true"></span><span class="brand-text"><span>Σχολικό Ημερολόγιο</span><span class="small version">v1.44</span></span></button></h1></div>
   <button id="save" class="save-main" type="button" disabled>Αποθήκευση</button>
   <button id="undo" type="button" disabled>Αναίρεση Όλων</button>
   <button id="tags" type="button" disabled>Ετικέτες…</button>
-  <button id="print" type="button" data-school-icon="print" disabled>Εκτύπωση</button>
+  <button id="print" type="button" disabled>Εκτύπωση</button>
   <div class="header-right"><span id="schoolYear" class="school-year-indicator" hidden><span>Σχολικό έτος:</span> <span id="schoolYearValue"></span></span></div>
 </header>
 <main id="root" class="page-main">
@@ -528,7 +530,6 @@ function matchingSections(key) {
 function daySections(key) {
   return matchingSections(key).map(({section, items}) =>
     ({section, count:items.length, absent:items.every(onlyAbsent)}));
-
 }
 const noteId = () => crypto.randomUUID();
 // A cancelled confirmation inside a dialog: the dialog stays open and shows no error.
@@ -1031,8 +1032,12 @@ function renderYear() {
 }
 function fitYearGrid() {
   const grid = $('yearGrid');
-  const labelWidth = window.innerWidth <= 720 ? 84 : Math.max(110, Math.min(170, grid.clientWidth * .14)), cellSize = Math.max(28, (grid.clientWidth - labelWidth) / 31);
-  grid.style.gridTemplateColumns = `${labelWidth}px repeat(31,minmax(28px,1fr))`;
+  let labelWidth = window.innerWidth <= 720 ? 84 : Math.max(110, Math.min(170, grid.clientWidth * .14)), minCell = 28;
+  // Next to the open «Γεγονότα» pane, narrower months and days, so that the 31 days fit when they can.
+  const beside = !$('calendarEvents').hidden && !window.matchMedia('(max-width:650px)').matches;
+  if (beside && labelWidth + 31 * minCell > grid.clientWidth) { labelWidth = 84; minCell = 22; }
+  const cellSize = Math.max(minCell, (grid.clientWidth - labelWidth) / 31);
+  grid.style.gridTemplateColumns = `${labelWidth}px repeat(31,minmax(${minCell}px,1fr))`;
   grid.style.gridTemplateRows = `calc(34px * var(--scale)) repeat(12, ${cellSize}px)`;
 }
 function render() { if (!context) return; renderFilterChips(); if (currentView === 'year') renderYear(); else renderMonth(); renderEventsPane(); }
@@ -1050,8 +1055,12 @@ function changeDisplayedMonth(delta) {
   const target = monthDelta(displayed, delta);
   if (schoolYearFor(target) !== startYear) return;
   displayed = target;
-  const day = Math.min(selectedDate.getDate(), new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate());
-  selectCell($('calendar'), new Date(target.getFullYear(), target.getMonth(), day, 12));
+  // A selection of several days stays, and so does the anchor of Shift: the selection can go on in another month.
+  // A single selected day moves to the same day of the new month, as before.
+  if (!selectedKeys) {
+    const day = Math.min(selectedDate.getDate(), new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate());
+    selectedDate = new Date(target.getFullYear(), target.getMonth(), day, 12);
+  }
   render();
 }
 
@@ -2046,7 +2055,7 @@ function eventPreview(content, limit) {
     }
   }
   copyChildren(content, preview);
-  if (truncated && lastText) lastText.nodeValue = lastText.nodeValue.trimEnd() + '...';
+  if (truncated && lastText) lastText.nodeValue = lastText.nodeValue.trimEnd() + '…';
   return {preview, truncated};
 }
 function eventAction(icon, label) {
@@ -2138,7 +2147,6 @@ function fitEventsLayout() {
   const bounds = eventsPane.getBoundingClientRect();
   const stacked = window.matchMedia('(max-width:650px)').matches;
   $('zoomBar').style.setProperty('--events-zoom-offset', (stacked ? 18 : window.innerWidth - bounds.left + 18) + 'px');
-  $('zoomBar').style.setProperty('--events-pane-height', bounds.height + 'px');
   if (currentView === 'year') fitYearGrid(); else fitMonthIndicators();
 }
 function setEventsWidth(width, save = false) {
