@@ -1,6 +1,6 @@
 /*
  * Εφαρμογές σχολείου — Κοινές λειτουργίες δεδομένων: πεδία εγγράφων
- * Έκδοση αρχείου: 0.03
+ * Έκδοση αρχείου: 0.04
  * Όνομα κατά την εγκατάσταση: _data_documents.js
  *
  * Ο κοινός κώδικας δεδομένων είναι σε τέσσερα αρχεία, που φορτώνονται πάντα όλα, με αυτή τη σειρά, μετά το _ui.js
@@ -88,6 +88,22 @@
     {name: 'Υποδιευθυντής', type: 'Text', help: 'Το πλήρες όνομα του υποδιευθυντή (Ιδιότητα «Υποδιευθυντής»).', example: 'Νικολάου Γιώργος', get: c => docJoin(c.sortedStaff.filter(person => person.role === 'deputy').map(person => person.name), ', ')},
     {name: 'Σήμερα', type: 'Date', help: 'Η ημερομηνία παραγωγής των εγγράφων.', example: '11/11/2026', get: c => formatDate(c.today)}
   ].map(Object.freeze));
+  const DOC_SERVICE_SECTION_CODES = Object.freeze({zep: 'ΤΥ', inclusion: 'ΤΕ', parallel: 'ΠΣ'});
+  const DOC_SECTION_OR_CODE = 'Τμήμα ή Κωδικός Τμήματος';
+  const DOC_HOMEROOM_OR_CODE = {
+    name: 'Υπεύθυνος Τμήματος ή Κωδικός Τμήματος',
+    type: 'Text',
+    help: 'Το όνομα του τμήματος Γενικής Παιδείας στα «Τμήματα» (π.χ. Α ή Α1). Για δηλωμένο υπεύθυνο Τάξης Υποδοχής (ΖΕΠ) γράφει ΤΥ και για δηλωμένο υπεύθυνο Τμήματος Ένταξης ΤΕ, σύμφωνα με το Είδος υπηρεσίας. Για Παράλληλη Στήριξη (ΠΣ) αρκεί το Είδος υπηρεσίας. Σε άλλη περίπτωση μένει κενό.',
+    example: 'Α1',
+    get: (c, person) => {
+      const owned = c.classes.filter(record => record.homeroomStaffId === person.id);
+      const general = owned.filter(isGeneralClass);
+      if (general.length) return docJoin(general.map(record => record.name), ', ');
+      const service = person.serviceType;
+      if (service === 'parallel' || owned.length) return DOC_SERVICE_SECTION_CODES[service] || '';
+      return '';
+    }
+  };
   const DOC_STAFF = Object.freeze([
     {name: 'Ονοματεπώνυμο', type: 'Text', help: 'Το πλήρες όνομα από το Προσωπικό.', example: 'Μάρκου Παρασκευή', get: (c, p) => String(p.name ?? '')},
     {name: 'Σύντομο Όνομα', type: 'Text', help: 'Το σύντομο όνομα (όπως στο FET).', example: '[Α1] - Δασκάλα', get: (c, p) => String(p.shortName ?? '')},
@@ -111,7 +127,7 @@
   const DOC_HOMEROOM = Object.freeze(DOC_STAFF.filter(field => field.name !== 'Υπεύθυνος Τμήματος'));
   // Η άγκυρα ({{@Εκπ.Άγκυρα}}, {{@Τμ.Άγκυρα}}): γράφει πάντα κενό και σημειώνει μια θέση σε πρότυπο XLSX με άγκυρες.
   const DOC_ANCHOR_NAME = 'Άγκυρα';
-  const DOC_STAFF_VARIANTS = Object.freeze(['Μάθημα', 'Τμήμα', 'Τάξη', 'Αίθουσα']);
+  const DOC_STAFF_VARIANTS = Object.freeze(['Μάθημα', 'Τμήμα', 'Τάξη', 'Αίθουσα', DOC_SECTION_OR_CODE]);
   const DOC_CLASS_VARIANTS = Object.freeze(['Μάθημα', 'Εκπαιδευτικός', 'Εκπαιδευτικός Σύντομο', 'Αίθουσα']);
   const DOC_SCOPE_PREFIX = Object.freeze({staff: 'Εκπ', class: 'Τμ'});
   // Τμήματα Ολοημέρου ({{@Ολ.Πρ.Δε.ΟΛΟ2.Τμ1}}): μόνο οι ώρες του Ολοημέρου (ΠΖ…, ΓΕΥΜΑ…, ΟΛΟ…), τα τμήματα Τμ1…Τμ20
@@ -220,7 +236,7 @@
     const scope = head === 'ΕΚΠ' ? 'staff' : head === 'ΤΜ' ? 'class' : '';
     if (!scope || !rest.length) return unknown();
     const prefix = DOC_SCOPE_PREFIX[scope] + '.';
-    const statics = scope === 'staff' ? DOC_STAFF : DOC_CLASS;
+    const statics = scope === 'staff' ? [...DOC_STAFF, DOC_HOMEROOM_OR_CODE] : DOC_CLASS;
     const field = statics.find(item => compareKey(item.name) === compareKey(rest.join('.')));
     if (field) return ok(prefix + field.name, scope, field.type, {family: 'static', field});
     const first = compareKey(rest[0]);
@@ -380,7 +396,7 @@
   function docTargetData(c, target) {
     const test = target?.type === 'staff' ? entry => (entry.activity.staff || []).includes(target.id)
       : target?.type === 'class' ? entry => !entry.support && (entry.activity.classes || []).includes(target.id) : () => false;
-    return {type: target?.type, list: docActivities(c, test)};
+    return {type: target?.type, id: target?.id, list: docActivities(c, test)};
   }
   const docTimes = (data, activities = data.list) => {
     const items = activities.flatMap(activity => (activity.times || []).map(time => ({activity, time})));
@@ -401,13 +417,29 @@
   function docGridValue(c, data, spec) {
     const slot = c.slots.find(item => item.key === spec.slot);
     if (!slot) return '';
-    const cell = data.list.filter(activity => (activity.times || []).some(time => time.day === spec.day.day && slotOverlaps(time, slot)));
+    const inCell = times => (times || []).some(time => time.day === spec.day.day && slotOverlaps(time, slot));
+    const cell = data.list.filter(activity => inCell(activity.times));
     const students = activity => studentsText(activity, {classes: c.classes});
     const subject = activity => docSubject(c, activity);
     if (data.type === 'staff') {
       if (spec.variant === 'Μάθημα') return docJoin(cell.map(subject), ' / ');
       // The classes of the hour without subsets («Ε1-Γαλ, Ε2-Γαλ» → «Ε»), and a whole grade without apostrophe.
-      if (spec.variant === 'Τμήμα') return docJoin(cell.map(activity => docGradePlain(studentsText({...activity, subsets: []}, {classes: c.classes}))), ' / ');
+      const section = activity => docGradePlain(studentsText({...activity, subsets: []}, {classes: c.classes}));
+      if (spec.variant === 'Τμήμα') return docJoin(cell.map(section), ' / ');
+      if (spec.variant === DOC_SECTION_OR_CODE) {
+        const entries = c.composition
+          ? c.composition.entries.filter(entry => entry.activity.staff?.includes(data.id) && inCell(entry.times))
+          : cell.map(activity => ({activity, support: false}));
+        const service = c.staffById.get(data.id)?.serviceType;
+        const values = entries.map(({activity, support}) => {
+          const key = compareKey(activity.subject);
+          if (key === compareKey('Ενισχυτική Διδασκαλία')) return 'ΕΝ';
+          if (key === compareKey('Διοικητικό Έργο')) return 'ΔΕ';
+          if (key === compareKey('Γραμματειακή Υποστήριξη')) return '';
+          return support ? DOC_SERVICE_SECTION_CODES[service] || '' : section(activity);
+        });
+        return docJoin(values, ' / ');
+      }
       // Only the grade (Α … Στ) of the classes of the hour, in grade order; other classes are left out for now.
       if (spec.variant === 'Τάξη') {
         const grades = new Set(cell.flatMap(activity => (activity.classes || []).map(id => c.classesById.get(id)).filter(isGeneralClass).map(record => gradeIndex(record.grade))));
@@ -654,7 +686,10 @@
       const variants = scope === 'staff' ? DOC_STAFF_VARIANTS : DOC_CLASS_VARIANTS;
       const cellHelp = scope === 'staff' ? 'μάθημα και τμήμα, π.χ. «Γλώσσα (Α1)»' : 'μάθημα και εκπαιδευτικός, π.χ. «Γλώσσα (Μάρκου Παρασκευή)»';
       const program = [pattern(grid(scope, ''), M + P + '.Πρ.<ημέρα>.<ώρα>', 'Text', 'Μία ώρα του προγράμματος του ' + label + ': ' + cellHelp + '. Δύο δραστηριότητες στην ίδια ώρα χωρίζονται με « / ». ' + slotsHelp, scope === 'staff' ? 'Γλώσσα (Α1)' : 'Γλώσσα (Μάρκου Παρασκευή)'),
-        ...variants.map(variant => pattern(grid(scope, variant), M + P + '.Πρ.<ημέρα>.<ώρα>.' + variant, 'Text', 'Μόνο ' + ({Μάθημα: 'το μάθημα', Τμήμα: 'το τμήμα (χωρίς υποσύνολα, π.χ. «Ε» για τα Γαλλικά του Ε1 και του Ε2· ολόκληρη τάξη χωρίς απόστροφο)', Τάξη: 'η τάξη (Α, Β, Γ, Δ, Ε ή Στ, χωρίς τμήμα και υποσύνολα· δύο τάξεις με «, »)', Αίθουσα: 'η αίθουσα', Εκπαιδευτικός: 'ο εκπαιδευτικός, με το πλήρες όνομα', 'Εκπαιδευτικός Σύντομο': 'ο εκπαιδευτικός, με το σύντομο όνομα'})[variant] + ' της ώρας. ' + slotsHelp, ({Μάθημα: 'Γλώσσα', Τμήμα: 'Α1', Τάξη: 'Α', Αίθουσα: 'Αίθουσα 3', Εκπαιδευτικός: 'Μάρκου Παρασκευή', 'Εκπαιδευτικός Σύντομο': '[Α1] - Δασκάλα'})[variant]))];
+        ...variants.map(variant => variant === DOC_SECTION_OR_CODE
+          ? pattern(grid(scope, variant), M + P + '.Πρ.<ημέρα>.<ώρα>.' + variant, 'Text',
+            'Το τμήμα ή η τάξη της ώρας. ΕΝ για Ενισχυτική Διδασκαλία, ΔΕ για Διοικητικό Έργο, ΤΥ για Τάξη Υποδοχής, ΤΕ για Τμήμα Ένταξης και ΠΣ για Παράλληλη Στήριξη. Η Γραμματειακή Υποστήριξη και η ώρα χωρίς δραστηριότητα μένουν κενές. Διαφορετικές τιμές χωρίζονται με « / ». ' + slotsHelp, 'ΠΣ')
+          : pattern(grid(scope, variant), M + P + '.Πρ.<ημέρα>.<ώρα>.' + variant, 'Text', 'Μόνο ' + ({Μάθημα: 'το μάθημα', Τμήμα: 'το τμήμα (χωρίς υποσύνολα, π.χ. «Ε» για τα Γαλλικά του Ε1 και του Ε2· ολόκληρη τάξη χωρίς απόστροφο)', Τάξη: 'η τάξη (Α, Β, Γ, Δ, Ε ή Στ, χωρίς τμήμα και υποσύνολα· δύο τάξεις με «, »)', Αίθουσα: 'η αίθουσα', Εκπαιδευτικός: 'ο εκπαιδευτικός, με το πλήρες όνομα', 'Εκπαιδευτικός Σύντομο': 'ο εκπαιδευτικός, με το σύντομο όνομα'})[variant] + ' της ώρας. ' + slotsHelp, ({Μάθημα: 'Γλώσσα', Τμήμα: 'Α1', Τάξη: 'Α', Αίθουσα: 'Αίθουσα 3', Εκπαιδευτικός: 'Μάρκου Παρασκευή', 'Εκπαιδευτικός Σύντομο': '[Α1] - Δασκάλα'})[variant]))];
       const hours = [
         {name: M + P + '.Ώρες', type: 'Integer', help: 'Όλες οι ώρες του ' + label + ' στο Ωρολόγιο της περιόδου.' + (scope === 'class' ? ' Κάθε ώρα μετρά μία φορά, και όταν έχει δύο μαθήματα (π.χ. Γαλλικά και Γερμανικά).' : ''), example: scope === 'staff' ? '22' : '30', pattern: false},
         ...DOC_ZONES.map(zone => ({name: M + P + '.Ώρες.' + zone.key, type: 'Integer', help: 'Οι ώρες στη ζώνη «' + zone.label + '».', example: zone.key === 'Πρωινό' ? '18' : '1', pattern: false})),
@@ -674,7 +709,7 @@
         pattern(codes ? byZone(zone => codes.flatMap(code => DOC_DAYS.map(day => M + P + '.Ώρες.' + zone.key + '.Μάθημα.' + code + '.' + day.key + '.Ποιες'))) : null, M + P + '.Ώρες.<ζώνη>.Μάθημα.<κωδικός>.<ημέρα>.Ποιες', 'Text', 'Ποιες ώρες έχει ένα μάθημα μία ημέρα, ενωμένες με «+».' + zoneNote, '3+4'));
       if (scope === 'class') hours.push(pattern(codes ? byZone(zone => codes.map(code => M + 'Τμ.Διδάσκοντες.' + zone.key + '.Μάθημα.' + code)) : null, M + 'Τμ.Διδάσκοντες.<ζώνη>.Μάθημα.<κωδικός>', 'Text', 'Ποιος διδάσκει ένα μάθημα στο τμήμα, σε ώρες μιας ζώνης (πολλοί με «, »).', 'Μάρκου Παρασκευή'));
       const title = scope === 'staff' ? 'Εκπαιδευτικός' : 'Τμήμα';
-      const details = (scope === 'staff' ? DOC_STAFF : DOC_CLASS).map(field => plain(field, P + '.'));
+      const details = (scope === 'staff' ? [...DOC_STAFF, DOC_HOMEROOM_OR_CODE] : DOC_CLASS).map(field => plain(field, P + '.'));
       if (scope === 'class') details.push(...DOC_HOMEROOM.map(field => ({...plain(field, P + '.Υπεύθυνος.'), help: 'Του υπευθύνου του τμήματος (κενό χωρίς υπεύθυνο): ' + field.help.charAt(0).toLocaleLowerCase('el') + field.help.slice(1)})));
       details.push({name: M + P + '.' + DOC_ANCHOR_NAME, type: 'Text', pattern: false, example: '',
         help: 'Γράφει πάντα κενό. Σε πρότυπο XLSX σημειώνει μια θέση (π.χ. ένα μπλοκ του εντύπου): όλ' + (scope === 'staff' ? 'οι οι επιλεγμένοι εκπαιδευτικοί' : 'α τα επιλεγμένα τμήματα') + ' βγαίνουν σε ένα βιβλίο, ένας σε κάθε θέση, με τα πεδία του πρώτου μπλοκ της καρτέλας. Μπαίνει και μέσα σε κελί με κείμενο.'});
